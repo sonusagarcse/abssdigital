@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" role="img" aria-label="School Campus Illustration">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="55%" stop-color="#bfdbfe"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+    <linearGradient id="roof" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#dc2626"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="240" fill="url(#sky)"/>
+  <!-- Soft clouds -->
+  <ellipse cx="140" cy="48" rx="48" ry="16" fill="#ffffff" opacity="0.7"/>
+  <ellipse cx="165" cy="44" rx="34" ry="13" fill="#ffffff" opacity="0.8"/>
+  <ellipse cx="520" cy="42" rx="56" ry="18" fill="#ffffff" opacity="0.7"/>
+  <!-- Lawn & Walkway -->
+  <rect x="0" y="182" width="640" height="58" fill="url(#grass)"/>
+  <polygon points="295,182 345,182 378,240 262,240" fill="#e2e8f0"/>
+  <!-- Left & Right Wing -->
+  <rect x="75" y="114" width="175" height="70" fill="#f87171" rx="2"/>
+  <rect x="390" y="114" width="175" height="70" fill="#f87171" rx="2"/>
+  <rect x="70" y="106" width="185" height="10" fill="#b91c1c" rx="2"/>
+  <rect x="385" y="106" width="185" height="10" fill="#b91c1c" rx="2"/>
+  <!-- Center Building -->
+  <rect x="230" y="64" width="180" height="122" fill="#ef4444" rx="3"/>
+  <polygon points="216,64 320,24 424,64" fill="url(#roof)"/>
+  <!-- School Signboard -->
+  <rect x="268" y="34" width="104" height="22" rx="5" fill="#1e293b"/>
+  <text x="320" y="49" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="12" fill="#ffffff">CAMPUS</text>
+  <!-- Windows Center -->
+  <g fill="#dbeafe" stroke="#ffffff" stroke-width="2">
+    <rect x="248" y="80" width="24" height="28" rx="2"/>
+    <rect x="288" y="80" width="24" height="28" rx="2"/>
+    <rect x="328" y="80" width="24" height="28" rx="2"/>
+    <rect x="368" y="80" width="24" height="28" rx="2"/>
+    <rect x="248" y="124" width="24" height="30" rx="2"/>
+    <rect x="368" y="124" width="24" height="30" rx="2"/>
+  </g>
+  <!-- Entrance Portico -->
+  <rect x="286" y="120" width="68" height="66" fill="#fef2f2" rx="2"/>
+  <rect x="304" y="136" width="32" height="50" fill="#1e293b" rx="2"/>
+  <!-- Windows Wings -->
+  <g fill="#dbeafe" stroke="#ffffff" stroke-width="1.5">
+    <rect x="92" y="128" width="20" height="24" rx="2"/>
+    <rect x="124" y="128" width="20" height="24" rx="2"/>
+    <rect x="156" y="128" width="20" height="24" rx="2"/>
+    <rect x="188" y="128" width="20" height="24" rx="2"/>
+    <rect x="432" y="128" width="20" height="24" rx="2"/>
+    <rect x="464" y="128" width="20" height="24" rx="2"/>
+    <rect x="496" y="128" width="20" height="24" rx="2"/>
+    <rect x="528" y="128" width="20" height="24" rx="2"/>
+  </g>
+  <!-- Trees -->
+  <g>
+    <rect x="42" y="148" width="10" height="38" fill="#78350f"/>
+    <circle cx="47" cy="128" r="28" fill="#16a34a"/>
+    <circle cx="32" cy="138" r="18" fill="#15803d"/>
+    <rect x="200" y="150" width="8" height="34" fill="#78350f"/>
+    <circle cx="204" cy="134" r="22" fill="#16a34a"/>
+    <rect x="428" y="150" width="8" height="34" fill="#78350f"/>
+    <circle cx="432" cy="134" r="22" fill="#16a34a"/>
+    <rect x="582" y="146" width="10" height="40" fill="#78350f"/>
+    <circle cx="587" cy="126" r="28" fill="#16a34a"/>
+    <circle cx="602" cy="138" r="18" fill="#15803d"/>
+  </g>
+</svg>

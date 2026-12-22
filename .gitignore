@@ -1,0 +1,11 @@
+.env
+# (The loader files below are template/logic based and safe to track)
+!.env.example
+config/service-account.json
+logs/*
+uploads/*
+!uploads/.gitkeep
+.agents/*
+AGENTS.md
+/mobile_app
+api/v1

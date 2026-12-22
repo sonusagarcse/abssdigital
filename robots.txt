@@ -1,0 +1,34 @@
+# ======================================================================
+# robots.txt for Amar Bharat Siksha Sansthan (ABSS)
+# ======================================================================
+User-agent: *
+Allow: /
+Allow: /admission.php
+Allow: /contact.php
+Allow: /gallery.php
+Allow: /pyq
+Allow: /blog
+Allow: /blog/
+Allow: /app/index.php
+Allow: /assets/
+Allow: /css/
+Allow: /js/
+
+# Disallow administrative, backend and authenticated portals
+Disallow: /admin/
+Disallow: /parent/
+Disallow: /teacher/
+Disallow: /counselor/
+Disallow: /blog_automation/
+Disallow: /config/
+Disallow: /includes/
+Disallow: /logs/
+Disallow: /scratch/
+Disallow: /security/
+Disallow: /api/
+Disallow: /cron_billing.php
+Disallow: /process_admission.php
+Disallow: /process_contact.php
+
+# XML Sitemap Pointer
+Sitemap: http://localhost/abss/sitemap.xml

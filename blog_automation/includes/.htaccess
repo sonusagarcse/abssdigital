@@ -1,0 +1,8 @@
+# Deny direct HTTP access to internal blog_automation includes
+<IfModule !mod_authz_core.c>
+    Order deny,allow
+    Deny from all
+</IfModule>
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
