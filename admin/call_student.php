@@ -115,10 +115,26 @@ $logs_stmt->bind_param("i", $student_id);
 $logs_stmt->execute();
 $call_logs = $logs_stmt->get_result();
 
-$phone_clean = preg_replace('/[^0-9]/', '', $student['phone'] ?? '');
-$wa_phone = (strlen($phone_clean) == 10) ? '91' . $phone_clean : $phone_clean;
-$wa_msg = "Namaste " . ($student['parent_name'] ?: 'Guardian') . ", this is ABSS Imamganj regarding " . $student['name'] . " (Reg No: " . ($student['reg_no'] ?: 'N/A') . "). Outstanding fee dues till date: Rs. " . number_format($total_due_amount, 2) . ". Please contact us to clear the pending balance.";
-$wa_url = "https://api.whatsapp.com/send?phone=" . $wa_phone . "&text=" . urlencode($wa_msg);
+$raw_phone_src = trim((string)($student['phone'] ?? ''));
+if ($raw_phone_src === '') {
+    $raw_phone_src = trim((string)($student['parent_phone'] ?? ''));
+}
+$phone_clean = ltrim(preg_replace('/[^0-9]/', '', $raw_phone_src), '0');
+if (strlen($phone_clean) === 10) {
+    $wa_phone = '91' . $phone_clean;
+} elseif (strlen($phone_clean) > 10 && strlen($phone_clean) === 12 && strpos($phone_clean, '91') === 0) {
+    $wa_phone = $phone_clean;
+} elseif (strlen($phone_clean) > 10) {
+    $wa_phone = '91' . substr($phone_clean, -10);
+} else {
+    $wa_phone = $phone_clean;
+}
+$cs_tenant = function_exists('get_active_tenant') ? get_active_tenant($conn) : [];
+$cs_school = trim((string)($cs_tenant['school_name'] ?? 'ABSS'));
+$cs_branch = trim((string)($cs_tenant['branch_name'] ?? ''));
+$cs_label = ($cs_branch !== '' && stripos($cs_school, $cs_branch) === false) ? "$cs_school ($cs_branch)" : $cs_school;
+$wa_msg = "Namaste " . ($student['parent_name'] ?: 'Guardian') . ", this is " . $cs_label . " regarding " . $student['name'] . " (Reg No: " . ($student['reg_no'] ?: 'N/A') . "). Outstanding fee dues till date: Rs. " . number_format($total_due_amount, 2) . ". Please contact us to clear the pending balance.";
+$wa_url = "https://wa.me/" . $wa_phone . "?text=" . rawurlencode($wa_msg);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -481,7 +497,7 @@ $wa_url = "https://api.whatsapp.com/send?phone=" . $wa_phone . "&text=" . urlenc
                         <a href="tel:<?php echo htmlspecialchars($phone_clean); ?>" class="btn-primary-dial">
                             <i class="fas fa-phone-alt"></i> Call Parent (<?php echo htmlspecialchars($student['phone']); ?>)
                         </a>
-                        <a href="<?php echo $wa_url; ?>" target="_blank" class="btn-wa-alert">
+                        <a href="<?php echo htmlspecialchars($wa_url, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" class="btn-wa-alert">
                             <i class="fab fa-whatsapp" style="font-size: 1.15rem;"></i> WhatsApp Due Alert
                         </a>
                     <?php endif; ?>

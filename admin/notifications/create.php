@@ -1,6 +1,8 @@
 <?php
 // admin/notifications/create.php - Create & Dispatch FCM Push Notification
 require_once '../includes/auth.php';
+header("Location: ../../branch/notifications", true, 302);
+exit();
 require_once '../../config/firebase.php';
 
 $msg = '';

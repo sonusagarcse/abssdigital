@@ -756,6 +756,84 @@ $parent_portal_url = "$base_app_url/parent/login.php";
                 grid-template-columns: 1fr;
             }
         }
+        /* Dashboard-Style Pastel Wave Overrides (Organized & Premium) */
+        .dues-header-card {
+            background: #ffffff !important;
+            border: 1px solid #e5eaf5 !important;
+            border-radius: 22px !important;
+            box-shadow: 0 10px 28px rgba(15, 23, 66, 0.05) !important;
+            padding: 20px 24px !important;
+        }
+        .dues-desk-pill {
+            background: #f5f3ff !important;
+            color: #6d28d9 !important;
+            border: 1px solid #ddd6fe !important;
+        }
+        .stats-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+        @media (max-width: 1120px) { .stats-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 540px) { .stats-kpi-grid { grid-template-columns: 1fr; } }
+        .dues-kpi-card {
+            position: relative;
+            overflow: hidden;
+            border-radius: 20px;
+            padding: 18px 18px 20px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 10px 26px rgba(15, 23, 66, 0.05);
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+            min-width: 0;
+        }
+        .dues-kpi-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 16px 32px rgba(15, 23, 66, 0.09);
+        }
+        .dues-kpi-wave {
+            position: absolute; left: 0; bottom: 0; width: 100%; height: 42px; pointer-events: none;
+        }
+        .dues-kpi-circle {
+            position: relative; z-index: 1;
+            width: 50px; height: 50px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 1.2rem; flex-shrink: 0;
+        }
+        .dues-kpi-body { position: relative; z-index: 1; min-width: 0; }
+        .dues-kpi-label { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: #475569; margin-bottom: 3px; }
+        .dues-kpi-val { margin: 0; font-size: 1.38rem; font-weight: 900; color: #131943; line-height: 1.15; }
+        .dues-kpi-sub { display: block; margin-top: 4px; font-size: 0.74rem; font-weight: 700; color: #64748b; }
+
+        .dkpi-rose { background: linear-gradient(145deg, #fff1f2 0%, #ffe4e6 100%); }
+        .dkpi-rose .dues-kpi-circle { background: linear-gradient(135deg, #f43f5e, #be123c); box-shadow: 0 8px 18px rgba(225, 29, 72, 0.28); }
+        .dkpi-orange { background: linear-gradient(145deg, #fff7ed 0%, #ffedd5 100%); }
+        .dkpi-orange .dues-kpi-circle { background: linear-gradient(135deg, #fb923c, #ea580c); box-shadow: 0 8px 18px rgba(234, 88, 12, 0.28); }
+        .dkpi-purple { background: linear-gradient(145deg, #faf5ff 0%, #ede9fe 100%); }
+        .dkpi-purple .dues-kpi-circle { background: linear-gradient(135deg, #9333ea, #6d28d9); box-shadow: 0 8px 18px rgba(124, 58, 237, 0.28); }
+        .dkpi-blue { background: linear-gradient(145deg, #eff6ff 0%, #dbeafe 100%); }
+        .dkpi-blue .dues-kpi-circle { background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 8px 18px rgba(37, 99, 235, 0.28); }
+
+        .filter-glass-box {
+            background: #ffffff !important;
+            border: 1px solid #e5eaf5 !important;
+            border-radius: 18px !important;
+            box-shadow: 0 8px 22px rgba(15, 23, 66, 0.04) !important;
+            padding: 16px 18px !important;
+        }
+        .dues-table-card, .table-wrapper-card {
+            border-radius: 20px !important;
+            border: 1px solid #e5eaf5 !important;
+            box-shadow: 0 10px 26px rgba(15, 23, 66, 0.04) !important;
+        }
+        @media (max-width: 640px) {
+            .dues-header-card { padding: 16px !important; }
+            .dues-header-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+            .dues-header-actions .btn-hero-action { justify-content: center; text-align: center; font-size: 0.78rem; padding: 9px 10px; }
+        }
     </style>
 </head>
 <body>
@@ -807,46 +885,50 @@ $parent_portal_url = "$base_app_url/parent/login.php";
             </div>
         </div>
 
-                <!-- KPI Metrics Summary Cards -->
+        <!-- Dashboard-Style Pastel Wave KPI Metrics Summary Cards -->
         <div class="stats-kpi-grid no-print">
-            <div class="stat-card card-red">
-                <div class="stat-icon icon-red"><i class="fas fa-exclamation-triangle"></i></div>
-                <div class="stat-info">
-                    <h3 style="color: #dc2626;">₹ <?php echo number_format($total_due_amount, 2); ?></h3>
-                    <p>Total Outstanding Dues</p>
-                    <small style="color: #dc2626;">
+            <div class="dues-kpi-card dkpi-rose">
+                <svg class="dues-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,25 C80,5 180,42 300,14 L300,40 L0,40 Z" fill="rgba(225,29,72,0.14)"/></svg>
+                <div class="dues-kpi-circle"><i class="fas fa-exclamation-triangle"></i></div>
+                <div class="dues-kpi-body">
+                    <div class="dues-kpi-label">Total Outstanding Dues</div>
+                    <h3 class="dues-kpi-val" style="color: #be123c;">₹ <?php echo number_format($total_due_amount, 2); ?></h3>
+                    <span class="dues-kpi-sub" style="color: #be123c;">
                         <?php echo number_format($total_unpaid_invoices); ?> Unpaid Invoices
                         <?php if ($total_fine_due > 0): ?>
-                            • <span style="color: #64748b;">(Base: ₹<?php echo number_format($total_base_due, 2); ?> + Fine: ₹<?php echo number_format($total_fine_due, 2); ?>)</span>
+                            • <span style="color:#64748b;">Base: ₹<?php echo number_format($total_base_due, 0); ?> + Fine: ₹<?php echo number_format($total_fine_due, 0); ?></span>
                         <?php endif; ?>
-                    </small>
+                    </span>
                 </div>
             </div>
 
-            <div class="stat-card card-orange">
-                <div class="stat-icon icon-orange"><i class="fas fa-user-times"></i></div>
-                <div class="stat-info">
-                    <h3><?php echo number_format($total_defaulters); ?></h3>
-                    <p>Students With Dues</p>
-                    <small style="color: #ea580c;">Active Enrolled Defaulters</small>
+            <div class="dues-kpi-card dkpi-orange">
+                <svg class="dues-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,28 C90,8 190,40 300,16 L300,40 L0,40 Z" fill="rgba(234,88,12,0.14)"/></svg>
+                <div class="dues-kpi-circle"><i class="fas fa-user-times"></i></div>
+                <div class="dues-kpi-body">
+                    <div class="dues-kpi-label">Students With Dues</div>
+                    <h3 class="dues-kpi-val"><?php echo number_format($total_defaulters); ?></h3>
+                    <span class="dues-kpi-sub" style="color: #c2410c;">Active Enrolled Defaulters</span>
                 </div>
             </div>
 
-            <div class="stat-card card-purple">
-                <div class="stat-icon icon-purple"><i class="fas fa-calculator"></i></div>
-                <div class="stat-info">
-                    <h3>₹ <?php echo number_format($avg_due_per_student, 2); ?></h3>
-                    <p>Average Due / Student</p>
-                    <small style="color: #7c3aed;">Per Defaulter Average</small>
+            <div class="dues-kpi-card dkpi-purple">
+                <svg class="dues-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,24 C85,4 185,38 300,18 L300,40 L0,40 Z" fill="rgba(124,58,237,0.14)"/></svg>
+                <div class="dues-kpi-circle"><i class="fas fa-calculator"></i></div>
+                <div class="dues-kpi-body">
+                    <div class="dues-kpi-label">Average Due / Student</div>
+                    <h3 class="dues-kpi-val">₹ <?php echo number_format($avg_due_per_student, 2); ?></h3>
+                    <span class="dues-kpi-sub" style="color: #6d28d9;">Per Defaulter Average</span>
                 </div>
             </div>
 
-            <div class="stat-card card-blue">
-                <div class="stat-icon icon-blue"><i class="fas fa-calendar-alt"></i></div>
-                <div class="stat-info">
-                    <h3 style="font-size: 1.35rem;"><?php echo $current_month_name; ?></h3>
-                    <p>Current Statement Cutoff</p>
-                    <small style="color: #0284c7;">All Dues Computed</small>
+            <div class="dues-kpi-card dkpi-blue">
+                <svg class="dues-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,26 C85,10 185,40 300,12 L300,40 L0,40 Z" fill="rgba(37,99,235,0.14)"/></svg>
+                <div class="dues-kpi-circle"><i class="fas fa-calendar-alt"></i></div>
+                <div class="dues-kpi-body">
+                    <div class="dues-kpi-label">Statement Cutoff</div>
+                    <h3 class="dues-kpi-val" style="font-size: 1.24rem;"><?php echo $current_month_name; ?></h3>
+                    <span class="dues-kpi-sub" style="color: #1d4ed8;">All Dues Computed</span>
                 </div>
             </div>
         </div>

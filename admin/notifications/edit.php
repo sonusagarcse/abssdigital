@@ -1,6 +1,8 @@
 <?php
 // admin/notifications/edit.php - Edit Notification Record
 require_once '../includes/auth.php';
+header("Location: ../../branch/notifications", true, 302);
+exit();
 
 $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $msg = '';

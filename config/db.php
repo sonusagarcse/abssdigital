@@ -29,6 +29,14 @@ function getDB() {
  * Self-healing automatic database schema migrator
  */
 function runAutoMigrator($conn) {
+    // Fast-path lock: run schema migrations once per version instead of on every HTTP request
+    $schema_version = '2026_12_23_v1';
+    $lock_dir = __DIR__ . '/../logs';
+    $lock_file = $lock_dir . '/.schema_lock_' . $schema_version;
+    if (is_file($lock_file)) {
+        return;
+    }
+
     try {
         // Disable strict reports temporarily to query columns safely
         $driver = new mysqli_driver();
@@ -1369,8 +1377,20 @@ function runAutoMigrator($conn) {
             }
         }
 
+        // Composite index for branch-scoped results queries
+        $chkResIdx = $conn->query("SHOW INDEX FROM results WHERE Key_name = 'idx_results_tenant_exam_date'");
+        if ($chkResIdx && $chkResIdx->num_rows == 0) {
+            $conn->query("ALTER TABLE results ADD INDEX idx_results_tenant_exam_date (tenant_id, exam_date)");
+        }
+
         // Restore MySQLi reporting mode
         $driver->report_mode = $prev_report;
+
+        // Write migration lock file so subsequent requests skip schema checks
+        if (!is_dir($lock_dir)) {
+            @mkdir($lock_dir, 0755, true);
+        }
+        @file_put_contents($lock_file, date('c'));
         
     } catch (Exception $e) {
         error_log("AutoMigrator Error: " . $e->getMessage());

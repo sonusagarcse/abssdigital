@@ -1198,7 +1198,12 @@ $role_display = ucfirst(str_replace('_', ' ', $_SESSION['admin_role'] ?? 'Princi
 
                 document.addEventListener('DOMContentLoaded', function() {
                     loadBranchUpdates();
-                    setInterval(loadBranchUpdates, 30000);
+                    setInterval(function() {
+                        if (!document.hidden) loadBranchUpdates();
+                    }, 30000);
+                    document.addEventListener('visibilitychange', function() {
+                        if (!document.hidden) loadBranchUpdates();
+                    });
                 });
             })();
         </script>

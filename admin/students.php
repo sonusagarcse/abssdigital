@@ -1334,6 +1334,7 @@ if (!empty($site_settings['tuition_modes'])) {
                 </div>
 
                 <form action="" method="POST" enctype="multipart/form-data" id="studentForm">
+                    <input type="hidden" name="save_student" value="1">
                     <input type="hidden" name="id" id="student_id">
                     <input type="hidden" name="existing_photo" id="existing_photo">
                     <input type="hidden" name="existing_admission_test_paper" id="existing_admission_test_paper">
@@ -1440,7 +1441,7 @@ if (!empty($site_settings['tuition_modes'])) {
                             </select>
                         </div>
                         <div class="portal-input-group">
-                            <label>Scholar Mode</label>
+                            <label>Scholar Mode <span style="color: #ef4444;">*</span></label>
                             <select name="scholar_mode" id="scholar_mode" required>
                                 <option value="">Select Mode...</option>
                                 <?php foreach($tuition_modes as $mode => $fee): ?>
@@ -1650,10 +1651,10 @@ if (!empty($site_settings['tuition_modes'])) {
                     </div>
 
                     <div style="display: flex; gap: 15px; margin-top: 30px;">
-                        <button type="submit" name="save_student" class="btn-portal" style="flex: 1; padding: 16px;">
+                        <button type="submit" name="save_student" id="saveStudentBtn" class="btn-portal" style="flex: 1; padding: 16px;">
                             <i class="fas fa-check-circle"></i> Save Student Record
                         </button>
-                        <button type="button" class="btn-portal" onclick="hideModal()" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; box-shadow: none; padding: 16px 24px;">
+                        <button type="button" id="discardStudentBtn" class="btn-portal" onclick="hideModal()" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; box-shadow: none; padding: 16px 24px;">
                             Discard
                         </button>
                     </div>
@@ -1663,8 +1664,46 @@ if (!empty($site_settings['tuition_modes'])) {
     </main>
 
     <script>
+        (function() {
+            const stForm = document.getElementById('studentForm');
+            const saveBtn = document.getElementById('saveStudentBtn');
+            const discardBtn = document.getElementById('discardStudentBtn');
+            if (stForm && saveBtn) {
+                stForm.addEventListener('submit', function(e) {
+                    if (stForm.dataset.submitting === '1') {
+                        e.preventDefault();
+                        return false;
+                    }
+                    if (!stForm.checkValidity()) {
+                        return;
+                    }
+                    stForm.dataset.submitting = '1';
+                    saveBtn.disabled = true;
+                    saveBtn.style.opacity = '0.8';
+                    saveBtn.style.cursor = 'not-allowed';
+                    saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving Student Record...';
+                    if (discardBtn) discardBtn.disabled = true;
+                });
+            }
+        })();
+
+        function resetSaveStudentBtn() {
+            const stForm = document.getElementById('studentForm');
+            const saveBtn = document.getElementById('saveStudentBtn');
+            const discardBtn = document.getElementById('discardStudentBtn');
+            if (stForm) stForm.dataset.submitting = '0';
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.style.opacity = '';
+                saveBtn.style.cursor = '';
+                saveBtn.innerHTML = '<i class="fas fa-check-circle"></i> Save Student Record';
+            }
+            if (discardBtn) discardBtn.disabled = false;
+        }
+
         // Modal Handlers
         function showModal() {
+            resetSaveStudentBtn();
             document.getElementById('studentModal').style.display = 'flex';
             document.getElementById('student_id').value = '';
             document.getElementById('existing_photo').value = '';

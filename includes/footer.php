@@ -313,37 +313,37 @@
         }
     </style>
 
-    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/mcstudios/glightbox/dist/js/glightbox.min.js"></script>
-    <script src="js/main.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/gh/mcstudios/glightbox/dist/js/glightbox.min.js" defer></script>
+    <script src="js/main.js" defer></script>
     <script>
-        // Initialize Gallery Slider
-        if (document.querySelector('.gallery-swiper')) {
-            const gallerySwiper = new Swiper('.gallery-swiper', {
-                slidesPerView: 1,
-                spaceBetween: 20,
-                loop: false,
-                centerInsufficientSlides: true,
-                autoplay: {
-                    delay: 3000,
-                    disableOnInteraction: false,
-                },
-                pagination: {
-                    el: '.swiper-pagination',
-                    clickable: true,
-                },
-                breakpoints: {
-                    640: { slidesPerView: 2, spaceBetween: 20 },
-                    768: { slidesPerView: 3, spaceBetween: 30 },
-                    1024: { slidesPerView: 4, spaceBetween: 40 },
-                }
-            });
-        }
-        
-        // Initialize GLightbox for all images with class glightbox
         document.addEventListener('DOMContentLoaded', function() {
+            // Initialize Gallery Slider
+            if (typeof Swiper !== 'undefined' && document.querySelector('.gallery-swiper')) {
+                new Swiper('.gallery-swiper', {
+                    slidesPerView: 1,
+                    spaceBetween: 20,
+                    loop: false,
+                    centerInsufficientSlides: true,
+                    autoplay: {
+                        delay: 3000,
+                        disableOnInteraction: false,
+                    },
+                    pagination: {
+                        el: '.swiper-pagination',
+                        clickable: true,
+                    },
+                    breakpoints: {
+                        640: { slidesPerView: 2, spaceBetween: 20 },
+                        768: { slidesPerView: 3, spaceBetween: 30 },
+                        1024: { slidesPerView: 4, spaceBetween: 40 },
+                    }
+                });
+            }
+
+            // Initialize GLightbox for all images with class glightbox
             if (typeof GLightbox !== 'undefined') {
-                const lightbox = GLightbox({
+                GLightbox({
                     selector: '.glightbox',
                     touchNavigation: true,
                     loop: true,
@@ -354,6 +354,6 @@
     </script>
 
     <!-- Firebase FCM Notification Client Script -->
-    <script src="js/fcm-client.js"></script>
+    <script src="js/fcm-client.js" defer></script>
 </body>
 </html>

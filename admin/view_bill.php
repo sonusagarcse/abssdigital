@@ -41,10 +41,26 @@ if (!$bill) {
 
 
 $settings = getAllSettings();
-$school_name = $settings['school_name'] ?? 'Awasiya Bal Shikshan Sansthan';
-$school_address = $settings['address'] ?? 'Lok Kala Bhavan, Gewalganj, Imamganj, Gaya, Bihar 824206';
-$school_phone = $settings['phone'] ?? '+91 9523012888';
-$school_email = $settings['email'] ?? 'abssimamganj@gmail.com';
+$bill_tid = (int)($bill['tenant_id'] ?? (function_exists('current_tenant_id') ? current_tenant_id() : 1));
+$bill_tenant = [];
+if (function_exists('get_saas_table_exists') && get_saas_table_exists($conn, 'saas_tenants')) {
+    $bt_q = $conn->prepare("SELECT * FROM saas_tenants WHERE id = ? LIMIT 1");
+    if ($bt_q) {
+        $bt_q->bind_param("i", $bill_tid);
+        $bt_q->execute();
+        $bill_tenant = $bt_q->get_result()->fetch_assoc() ?: [];
+        $bt_q->close();
+    }
+}
+if (empty($bill_tenant) && function_exists('get_active_tenant')) {
+    $bill_tenant = get_active_tenant($conn, true);
+}
+
+$bt_school_name = trim((string)($bill_tenant['school_name'] ?? ($settings['school_name'] ?? 'ABSS')));
+$school_name = $bt_school_name;
+$school_address = trim((string)($bill_tenant['address'] ?? ($settings['address'] ?? '')));
+$school_phone = trim((string)($bill_tenant['phone'] ?? ($settings['phone'] ?? '')));
+$school_email = trim((string)($bill_tenant['school_email'] ?: ($bill_tenant['email'] ?? ($settings['email'] ?? ''))));
 
 // Function to convert amount to words
 if (!function_exists('amountToWords')) {
@@ -329,15 +345,27 @@ $is_embed = isset($_GET['embed']) && $_GET['embed'] == 1;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fee Invoice - <?php echo $invoice_no; ?> | ABSS Admin</title>
+    <title>Fee Invoice - <?php echo $invoice_no; ?> | <?php echo htmlspecialchars($school_name); ?></title>
     <?php if (!$is_embed) include 'includes/head_css.php'; ?>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <?php
-$logo_path = __DIR__ . '/../assets/logo.png';
-$logo_src = file_exists($logo_path) ? 'data:image/png;base64,' . base64_encode(file_get_contents($logo_path)) : '../assets/logo.png';
+$logo_rel = trim((string)($bill_tenant['logo_path'] ?? 'assets/logo.png'));
+if ($logo_rel === '') $logo_rel = 'assets/logo.png';
+$logo_path = __DIR__ . '/../' . ltrim($logo_rel, '/');
+if (!is_file($logo_path)) {
+    $logo_rel = 'assets/logo.png';
+    $logo_path = __DIR__ . '/../assets/logo.png';
+}
+if (is_file($logo_path)) {
+    $l_ext = strtolower(pathinfo($logo_path, PATHINFO_EXTENSION));
+    $l_mime = ($l_ext === 'jpg' || $l_ext === 'jpeg') ? 'image/jpeg' : ($l_ext === 'webp' ? 'image/webp' : ($l_ext === 'svg' ? 'image/svg+xml' : 'image/png'));
+    $logo_src = 'data:' . $l_mime . ';base64,' . base64_encode(file_get_contents($logo_path));
+} else {
+    $logo_src = '../' . ltrim($logo_rel, '/');
+}
 ?>
     <style>
         body { 
@@ -644,11 +672,19 @@ $logo_src = file_exists($logo_path) ? 'data:image/png;base64,' . base64_encode(f
         <!-- Header -->
         <div class="receipt-header">
             <div class="school-branding">
-                <img src="<?php echo $logo_src; ?>" alt="ABSS School Logo">
+                <img src="<?php echo $logo_src; ?>" alt="<?php echo htmlspecialchars($school_name); ?> Logo" style="object-fit:contain; border-radius:10px;">
                 <div class="school-info">
                     <h2><?php echo htmlspecialchars($school_name); ?></h2>
-                    <p><i class="fas fa-map-marker-alt"></i> <?php echo htmlspecialchars($school_address); ?></p>
-                    <p><i class="fas fa-phone-alt"></i> <?php echo htmlspecialchars($school_phone); ?> | <i class="fas fa-envelope"></i> <?php echo htmlspecialchars($school_email); ?></p>
+                    <?php if ($school_address !== ''): ?>
+                        <p><i class="fas fa-map-marker-alt"></i> <?php echo htmlspecialchars($school_address); ?></p>
+                    <?php endif; ?>
+                    <?php if ($school_phone !== '' || $school_email !== ''): ?>
+                        <p>
+                            <?php if ($school_phone !== ''): ?><i class="fas fa-phone-alt"></i> <?php echo htmlspecialchars($school_phone); ?><?php endif; ?>
+                            <?php if ($school_phone !== '' && $school_email !== ''): ?> | <?php endif; ?>
+                            <?php if ($school_email !== ''): ?><i class="fas fa-envelope"></i> <?php echo htmlspecialchars($school_email); ?><?php endif; ?>
+                        </p>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="receipt-meta">

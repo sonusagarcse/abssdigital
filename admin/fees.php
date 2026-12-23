@@ -706,13 +706,91 @@ if (!empty($settings['tuition_modes'])) {
         .btn-action-delete { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
         .btn-action-delete:hover { background: #dc2626; color: #ffffff; }
 
-        /* Top Metric Cards Strip */
+        /* Dashboard-Style Pastel Wave KPI Cards */
         .top-metrics-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
             gap: 16px;
-            margin-bottom: 25px;
+            margin-bottom: 24px;
             min-width: 0;
+        }
+        .fees-hero-header {
+            background: #ffffff;
+            border: 1px solid #e5eaf5;
+            border-radius: 20px;
+            padding: 18px 22px;
+            margin-bottom: 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
+            box-shadow: 0 8px 24px rgba(15, 23, 66, 0.04);
+        }
+        .fees-hero-title { display: flex; align-items: center; gap: 14px; }
+        .fees-hero-ico {
+            width: 48px; height: 48px; border-radius: 15px;
+            background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+            color: #fff; display: flex; align-items: center; justify-content: center;
+            font-size: 1.25rem; flex-shrink: 0;
+            box-shadow: 0 8px 18px rgba(124, 58, 237, 0.28);
+        }
+        .fee-kpi-card {
+            position: relative;
+            overflow: hidden;
+            border-radius: 20px;
+            padding: 18px 18px 20px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 10px 26px rgba(15, 23, 66, 0.05);
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+            min-width: 0;
+        }
+        .fee-kpi-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 16px 32px rgba(15, 23, 66, 0.09);
+        }
+        .fee-kpi-wave {
+            position: absolute; left: 0; bottom: 0; width: 100%; height: 42px; pointer-events: none;
+        }
+        .fee-kpi-circle {
+            position: relative; z-index: 1;
+            width: 48px; height: 48px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 1.15rem; flex-shrink: 0;
+        }
+        .fee-kpi-body { position: relative; z-index: 1; min-width: 0; }
+        .fee-kpi-label { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: #475569; margin-bottom: 3px; }
+        .fee-kpi-val { margin: 0; font-size: 1.28rem; font-weight: 900; color: #131943; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .fkpi-purple { background: linear-gradient(145deg, #faf5ff 0%, #ede9fe 100%); }
+        .fkpi-purple .fee-kpi-circle { background: linear-gradient(135deg, #9333ea, #6d28d9); box-shadow: 0 8px 18px rgba(124, 58, 237, 0.28); }
+        .fkpi-blue { background: linear-gradient(145deg, #eff6ff 0%, #dbeafe 100%); }
+        .fkpi-blue .fee-kpi-circle { background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 8px 18px rgba(37, 99, 235, 0.28); }
+        .fkpi-green { background: linear-gradient(145deg, #f0fdf4 0%, #dcfce7 100%); }
+        .fkpi-green .fee-kpi-circle { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 8px 18px rgba(22, 163, 74, 0.28); }
+        .fkpi-sky { background: linear-gradient(145deg, #f0f9ff 0%, #e0f2fe 100%); }
+        .fkpi-sky .fee-kpi-circle { background: linear-gradient(135deg, #0ea5e9, #0284c7); box-shadow: 0 8px 18px rgba(2, 132, 199, 0.28); }
+        .fkpi-amber { background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%); }
+        .fkpi-amber .fee-kpi-circle { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 8px 18px rgba(217, 119, 6, 0.28); }
+        .fkpi-orange { background: linear-gradient(145deg, #fff7ed 0%, #ffedd5 100%); }
+        .fkpi-orange .fee-kpi-circle { background: linear-gradient(135deg, #fb923c, #ea580c); box-shadow: 0 8px 18px rgba(234, 88, 12, 0.28); }
+
+        .fees-main-2col .portal-card {
+            border: 1px solid #e5eaf5;
+            border-radius: 20px;
+            box-shadow: 0 10px 26px rgba(15, 23, 66, 0.04);
+        }
+        @media (max-width: 640px) {
+            .top-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+            .fee-kpi-card { padding: 14px 12px 16px; gap: 10px; }
+            .fee-kpi-circle { width: 40px; height: 40px; font-size: 1rem; }
+            .fee-kpi-val { font-size: 1.05rem; }
+        }
+        @media (max-width: 420px) {
+            .top-metrics-grid { grid-template-columns: 1fr; }
         }
 
         .fees-col-forms, .fees-col-invoices, .fees-col-logs {
@@ -1189,13 +1267,19 @@ if (!empty($settings['tuition_modes'])) {
     <?php include 'includes/sidebar.php'; ?>
 
     <main class="main-content">
-        <header class="fees-page-header" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-            <div>
-                <h1 style="font-size: 1.65rem; margin-bottom: 4px;">Fee Management & Ledger</h1>
-                <p style="margin: 0; color:#64748b; font-size: 0.9rem;">Collect payments, generate manual fees, and view real-time billing logs.</p>
+        <header class="fees-hero-header">
+            <div class="fees-hero-title">
+                <div class="fees-hero-ico"><i class="fas fa-wallet"></i></div>
+                <div>
+                    <h1 style="font-size: clamp(1.3rem, 2.2vw, 1.65rem); margin: 0 0 3px; color: #131943; font-weight: 900;">Fee Management &amp; Ledger</h1>
+                    <p style="margin: 0; color: #64748b; font-size: 0.88rem; font-weight: 600;">Collect payments, generate manual fees, and view real-time billing logs.</p>
+                </div>
             </div>
-            <div class="header-action-wrap" style="display: flex; gap: 10px;">
-                <a href="billing_dry_run.php" class="btn" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 9px 16px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 6px;">
+            <div class="header-action-wrap" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <a href="fee_passbook" style="background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; padding: 9px 15px; border-radius: 11px; font-weight: 800; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
+                    <i class="fas fa-book-open"></i> Passbook
+                </a>
+                <a href="billing_dry_run.php" class="btn" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 9px 15px; border-radius: 11px; font-weight: 800; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
                     <i class="fas fa-shield-alt"></i> Billing Simulator (Dry Run)
                 </a>
             </div>
@@ -1210,66 +1294,60 @@ if (!empty($settings['tuition_modes'])) {
         $total_adv_held = (float)($sec_row['total_adv'] ?? 0);
         ?>
 
-        <!-- Admin Top Fee Structure & Deposit Metric Strip -->
+        <!-- Dashboard-Style Pastel Wave Fee KPI Cards -->
         <div class="top-metrics-grid">
-            <div class="portal-card" style="padding: 16px 20px; display: flex; align-items: center; gap: 14px; border-left: 4px solid #7c3aed; background: #faf5ff;">
-                <div class="stat-metric-icon" style="width: 44px; height: 44px; border-radius: 12px; background: #ede9fe; color: #7c3aed; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
-                    <i class="fas fa-shield-alt"></i>
-                </div>
-                <div style="min-width: 0;">
-                    <h3 style="margin: 0; font-size: 1.25rem; color: #581c87; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">₹ <?php echo number_format($total_sec_held, 2); ?></h3>
-                    <span style="font-size: 0.72rem; color: #7c3aed; font-weight: 800; text-transform: uppercase;">Security Deposit</span>
-                </div>
-            </div>
-
-            <div class="portal-card" style="padding: 16px 20px; display: flex; align-items: center; gap: 14px; border-left: 4px solid #2563eb; background: #eff6ff;">
-                <div class="stat-metric-icon" style="width: 44px; height: 44px; border-radius: 12px; background: #dbeafe; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
-                    <i class="fas fa-id-card"></i>
-                </div>
-                <div style="min-width: 0;">
-                    <h3 style="margin: 0; font-size: 1.25rem; color: #1e3a8a; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">₹ <?php echo number_format($total_reg_fee, 2); ?></h3>
-                    <span style="font-size: 0.72rem; color: #2563eb; font-weight: 800; text-transform: uppercase;">Registration Fees</span>
+            <div class="fee-kpi-card fkpi-purple">
+                <svg class="fee-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,25 C80,5 180,42 300,14 L300,40 L0,40 Z" fill="rgba(139,92,246,0.14)"/></svg>
+                <div class="fee-kpi-circle"><i class="fas fa-shield-alt"></i></div>
+                <div class="fee-kpi-body">
+                    <div class="fee-kpi-label">Security Deposit</div>
+                    <h3 class="fee-kpi-val">₹ <?php echo number_format($total_sec_held, 2); ?></h3>
                 </div>
             </div>
 
-            <div class="portal-card" style="padding: 16px 20px; display: flex; align-items: center; gap: 14px; border-left: 4px solid #16a34a; background: #f0fdf4;">
-                <div class="stat-metric-icon" style="width: 44px; height: 44px; border-radius: 12px; background: #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
-                    <i class="fas fa-file-invoice-dollar"></i>
-                </div>
-                <div style="min-width: 0;">
-                    <h3 style="margin: 0; font-size: 1.25rem; color: #14532d; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">₹ <?php echo number_format($total_adm_fee, 2); ?></h3>
-                    <span style="font-size: 0.72rem; color: #16a34a; font-weight: 800; text-transform: uppercase;">Admission Fees</span>
-                </div>
-            </div>
-
-            <div class="portal-card" style="padding: 16px 20px; display: flex; align-items: center; gap: 14px; border-left: 4px solid #0284c7; background: #f0f9ff;">
-                <div class="stat-metric-icon" style="width: 44px; height: 44px; border-radius: 12px; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
-                    <i class="fas fa-bolt"></i>
-                </div>
-                <div style="min-width: 0;">
-                    <h3 style="margin: 0; font-size: 1.25rem; color: #0369a1; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">₹ <?php echo number_format($total_online_amount, 2); ?></h3>
-                    <span style="font-size: 0.72rem; color: #0284c7; font-weight: 800; text-transform: uppercase;">Online Collections (<?php echo $total_online_count; ?>)</span>
+            <div class="fee-kpi-card fkpi-blue">
+                <svg class="fee-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,28 C90,8 190,40 300,16 L300,40 L0,40 Z" fill="rgba(59,130,246,0.14)"/></svg>
+                <div class="fee-kpi-circle"><i class="fas fa-id-card"></i></div>
+                <div class="fee-kpi-body">
+                    <div class="fee-kpi-label">Registration Fees</div>
+                    <h3 class="fee-kpi-val">₹ <?php echo number_format($total_reg_fee, 2); ?></h3>
                 </div>
             </div>
 
-            <div class="portal-card" style="padding: 16px 20px; display: flex; align-items: center; gap: 14px; border-left: 4px solid #d97706; background: #fffbeb;">
-                <div class="stat-metric-icon" style="width: 44px; height: 44px; border-radius: 12px; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
-                    <i class="fas fa-hand-holding-heart"></i>
+            <div class="fee-kpi-card fkpi-green">
+                <svg class="fee-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,24 C85,4 185,38 300,18 L300,40 L0,40 Z" fill="rgba(34,197,94,0.15)"/></svg>
+                <div class="fee-kpi-circle"><i class="fas fa-file-invoice-dollar"></i></div>
+                <div class="fee-kpi-body">
+                    <div class="fee-kpi-label">Admission Fees</div>
+                    <h3 class="fee-kpi-val">₹ <?php echo number_format($total_adm_fee, 2); ?></h3>
                 </div>
-                <div style="min-width: 0;">
-                    <h3 style="margin: 0; font-size: 1.25rem; color: #92400e; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">₹ <?php echo number_format($total_rebate_amount, 2); ?></h3>
-                    <span style="font-size: 0.72rem; color: #b45309; font-weight: 800; text-transform: uppercase;">Total Rebates / Waivers</span>
+            </div>
+
+            <div class="fee-kpi-card fkpi-sky">
+                <svg class="fee-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,26 C85,10 185,40 300,12 L300,40 L0,40 Z" fill="rgba(14,165,233,0.14)"/></svg>
+                <div class="fee-kpi-circle"><i class="fas fa-bolt"></i></div>
+                <div class="fee-kpi-body">
+                    <div class="fee-kpi-label">Online Collections (<?php echo $total_online_count; ?>)</div>
+                    <h3 class="fee-kpi-val">₹ <?php echo number_format($total_online_amount, 2); ?></h3>
+                </div>
+            </div>
+
+            <div class="fee-kpi-card fkpi-amber">
+                <svg class="fee-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,26 C95,6 195,42 300,14 L300,40 L0,40 Z" fill="rgba(245,158,11,0.15)"/></svg>
+                <div class="fee-kpi-circle"><i class="fas fa-hand-holding-heart"></i></div>
+                <div class="fee-kpi-body">
+                    <div class="fee-kpi-label">Total Rebates / Waivers</div>
+                    <h3 class="fee-kpi-val">₹ <?php echo number_format($total_rebate_amount, 2); ?></h3>
                 </div>
             </div>
 
             <?php if ($total_adv_held > 0): ?>
-            <div class="portal-card" style="padding: 16px 20px; display: flex; align-items: center; gap: 14px; border-left: 4px solid #ea580c; background: #fff7ed;">
-                <div class="stat-metric-icon" style="width: 44px; height: 44px; border-radius: 12px; background: #ffedd5; color: #ea580c; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
-                    <i class="fas fa-hand-holding-usd"></i>
-                </div>
-                <div style="min-width: 0;">
-                    <h3 style="margin: 0; font-size: 1.25rem; color: #7c2d12; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">₹ <?php echo number_format($total_adv_held, 2); ?></h3>
-                    <span style="font-size: 0.72rem; color: #ea580c; font-weight: 800; text-transform: uppercase;">Advance Credits</span>
+            <div class="fee-kpi-card fkpi-orange">
+                <svg class="fee-kpi-wave" viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0,24 C85,8 185,38 300,16 L300,40 L0,40 Z" fill="rgba(249,115,22,0.15)"/></svg>
+                <div class="fee-kpi-circle"><i class="fas fa-hand-holding-usd"></i></div>
+                <div class="fee-kpi-body">
+                    <div class="fee-kpi-label">Advance Credits</div>
+                    <h3 class="fee-kpi-val">₹ <?php echo number_format($total_adv_held, 2); ?></h3>
                 </div>
             </div>
             <?php endif; ?>
@@ -1604,8 +1682,16 @@ if (!empty($settings['tuition_modes'])) {
                 </form>
 
                 <!-- List 2: Recent Collections & List 3: Daily Student Expenses Log -->
+                <?php
+                    $has_online_logs = ($total_online_count > 0);
+                    $has_recent_payments = ($payments && $payments->num_rows > 0);
+                    $has_rebate_logs = ($rebates_res && $rebates_res->num_rows > 0);
+                    $has_expense_logs = ($recent_expenses && $recent_expenses->num_rows > 0);
+                ?>
+                <?php if ($has_online_logs || $has_recent_payments || $has_rebate_logs || $has_expense_logs): ?>
                 <div class="fees-col-logs" id="feesColLogs">
                     
+                    <?php if ($has_online_logs): ?>
                     <!-- NEW SECTION: Online App & Razorpay Payments Ledger with Detailed Timestamps -->
                     <div class="portal-card" id="onlineLedgerCard" style="margin-bottom: 25px; border-top: 4px solid #0284c7;">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; border-bottom:2px solid #f1f5f9; padding-bottom:14px;">
@@ -1744,7 +1830,9 @@ if (!empty($settings['tuition_modes'])) {
                             </table>
                         </div>
                     </div>
+                    <?php endif; ?>
 
+                    <?php if ($has_recent_payments): ?>
                     <!-- List 2: Recent Collections -->
                     <div class="portal-card" style="margin-bottom: 25px;">
                         <h3 style="margin-bottom: 18px; font-size: 1.15rem; font-weight:800; border-bottom:2px solid #f1f5f9; padding-bottom:10px;">
@@ -1819,7 +1907,9 @@ if (!empty($settings['tuition_modes'])) {
                             </table>
                         </div>
                     </div>
+                    <?php endif; ?>
 
+                    <?php if ($has_rebate_logs): ?>
                     <!-- List: Fee Rebate & Concession Ledger -->
                     <div class="portal-card" id="rebatesLedger" style="margin-bottom: 25px; border-top: 4px solid #d97706;">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; border-bottom:2px solid #f1f5f9; padding-bottom:14px;">
@@ -1925,7 +2015,9 @@ if (!empty($settings['tuition_modes'])) {
                             </table>
                         </div>
                     </div>
+                    <?php endif; ?>
 
+                    <?php if ($has_expense_logs): ?>
                     <!-- List 3: Daily Student Expenses Log -->
                     <div class="portal-card">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; border-bottom:2px solid #f1f5f9; padding-bottom:12px;">
@@ -1990,7 +2082,9 @@ if (!empty($settings['tuition_modes'])) {
                             </table>
                         </div>
                     </div>
+                    <?php endif; ?>
                 </div>
+                <?php endif; ?>
             </div>
 
         </div>

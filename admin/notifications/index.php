@@ -1,6 +1,9 @@
 <?php
 // admin/notifications/index.php - FCM Push Notifications Management Panel
 require_once '../includes/auth.php';
+// Legacy global FCM manager retired — always redirect to branch-isolated notifications
+header("Location: ../../branch/notifications", true, 302);
+exit();
 require_once '../../config/firebase.php';
 
 $msg = $_GET['msg'] ?? '';

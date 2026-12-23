@@ -41,22 +41,39 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_notice'])) {
                 );
             }
 
-            // Broadcast notice to all parents & admin
-            require_once __DIR__ . '/../includes/mail_helper.php';
-            $notice_date = date('Y-m-d');
-            $email_html = get_essential_update_template($title, $content, $type, $notice_date);
+            // Broadcast notice email to branch parents (non-blocking when supported)
+            $active_branch_t = function_exists('get_active_tenant') ? get_active_tenant($conn) : [];
+            $branch_name_n = trim((string)($active_branch_t['branch_name'] ?: ($active_branch_t['school_name'] ?? 'ABSS')));
+            $branch_copy_email = trim((string)($active_branch_t['email'] ?? ''));
 
+            $parent_email_list = [];
             $parents_emails = $conn->query("SELECT email FROM parents WHERE COALESCE(tenant_id, 1) = $tid_n AND email IS NOT NULL AND email != ''");
             if ($parents_emails && $parents_emails->num_rows > 0) {
                 while ($parent = $parents_emails->fetch_assoc()) {
-                    send_smtp_email(
-                        $parent['email'], 
-                        "School Announcement: " . $title . " - ABSS", 
-                        $email_html
-                    );
+                    $em = trim((string)$parent['email']);
+                    if (filter_var($em, FILTER_VALIDATE_EMAIL)) {
+                        $parent_email_list[] = $em;
+                    }
                 }
             }
-            send_smtp_email('abssimamganj@gmail.com', "School Announcement Published: " . $title, $email_html);
+            if ($branch_copy_email !== '' && filter_var($branch_copy_email, FILTER_VALIDATE_EMAIL) && !in_array($branch_copy_email, $parent_email_list, true)) {
+                $parent_email_list[] = $branch_copy_email;
+            }
+
+            if (!empty($parent_email_list)) {
+                register_shutdown_function(function() use ($parent_email_list, $title, $content, $type, $branch_name_n) {
+                    if (function_exists('fastcgi_finish_request')) {
+                        @fastcgi_finish_request();
+                    }
+                    @ignore_user_abort(true);
+                    require_once __DIR__ . '/../includes/mail_helper.php';
+                    $notice_date = date('Y-m-d');
+                    $email_html = get_essential_update_template($title, $content, $type, $notice_date);
+                    foreach ($parent_email_list as $em) {
+                        @send_smtp_email($em, "School Announcement: " . $title . " - " . $branch_name_n, $email_html);
+                    }
+                });
+            }
         } else {
             $msg = "Error publishing notice.";
         }
@@ -67,8 +84,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_notice'])) {
 if (isset($_GET['delete'])) {
     $id = (int)$_GET['delete'];
     
-    // Fetch details before delete for activity logging
-    $n_stmt = $conn->query("SELECT title FROM notices WHERE id = $id");
+    // Fetch details before delete for activity logging (tenant-scoped)
+    $n_stmt = $conn->query("SELECT title FROM notices WHERE id = $id AND COALESCE(tenant_id, 1) = $tid_n");
     $n_row = $n_stmt ? $n_stmt->fetch_assoc() : null;
     $del_title = $n_row['title'] ?? 'Notice ID ' . $id;
     

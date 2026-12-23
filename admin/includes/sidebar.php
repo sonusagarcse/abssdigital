@@ -350,4 +350,80 @@ $is_reports_active = in_array($current_page, ['whatsapp', 'notices', 'tickets'])
     function toggleTeacherMenu(e) {
         toggleCategory('menuStaff', e);
     }
+
+    // Global Multi-Submit Protection for ALL POST forms across the Branch Panel
+    (function() {
+        function getSubmitterButton(form, evt) {
+            if (evt && evt.submitter) return evt.submitter;
+            const active = document.activeElement;
+            if (active && form.contains(active) && (active.type === 'submit' || active.tagName === 'BUTTON')) {
+                return active;
+            }
+            return form.querySelector('button[type="submit"], input[type="submit"]');
+        }
+
+        document.addEventListener('submit', function(e) {
+            const form = e.target;
+            if (!form || form.tagName !== 'FORM') return;
+            const method = (form.getAttribute('method') || 'GET').toUpperCase();
+            if (method !== 'POST') return;
+            if (form.dataset.noLock === '1' || form.id === 'studentForm') return;
+
+            if (form.dataset.abssSubmitting === '1') {
+                e.preventDefault();
+                return false;
+            }
+            if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+                return;
+            }
+
+            form.dataset.abssSubmitting = '1';
+            const btn = getSubmitterButton(form, e);
+            if (btn) {
+                // Preserve button name/value in POST before disabling it
+                if (btn.name && !form.querySelector('input[type="hidden"][data-abss-submit-clone="' + btn.name + '"]')) {
+                    const clone = document.createElement('input');
+                    clone.type = 'hidden';
+                    clone.name = btn.name;
+                    clone.value = btn.value || '1';
+                    clone.setAttribute('data-abss-submit-clone', btn.name);
+                    form.appendChild(clone);
+                }
+                if (btn.tagName === 'BUTTON') {
+                    btn.dataset.origHtml = btn.innerHTML;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+                } else {
+                    btn.dataset.origVal = btn.value;
+                    btn.value = 'Processing...';
+                }
+                btn.disabled = true;
+                btn.style.opacity = '0.78';
+                btn.style.cursor = 'not-allowed';
+            }
+
+            // Lock other submit buttons inside the same form
+            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function(other) {
+                if (other !== btn) {
+                    other.disabled = true;
+                    other.style.opacity = '0.6';
+                }
+            });
+        }, false);
+
+        // Reset buttons if user navigates back via bfcache
+        window.addEventListener('pageshow', function(e) {
+            if (!e.persisted) return;
+            document.querySelectorAll('form[data-abss-submitting="1"]').forEach(function(form) {
+                form.dataset.abssSubmitting = '0';
+                form.querySelectorAll('input[data-abss-submit-clone]').forEach(function(c) { c.remove(); });
+                form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function(btn) {
+                    btn.disabled = false;
+                    btn.style.opacity = '';
+                    btn.style.cursor = '';
+                    if (btn.dataset.origHtml !== undefined) btn.innerHTML = btn.dataset.origHtml;
+                    if (btn.dataset.origVal !== undefined) btn.value = btn.dataset.origVal;
+                });
+            });
+        });
+    })();
 </script>

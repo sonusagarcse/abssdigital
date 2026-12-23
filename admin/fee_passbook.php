@@ -422,9 +422,98 @@ $student_photo_url = !empty($photo_raw) ? ($base_app_url . '/' . ltrim($photo_ra
             .pb-tabs { border-left: none; padding-left: 0; }
         }
         @media (max-width: 640px) {
-            .pb-sheet { padding: 16px 14px; border-radius: 18px; }
-            .pb-profile-card { grid-template-columns: 1fr; }
-            .pb-p-sep { border-left: none; padding-left: 0; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+            .pb-sheet:not(.pdf-exporting) { padding: 14px 12px; border-radius: 16px; }
+            .pb-sheet:not(.pdf-exporting) .pb-top-header { grid-template-columns: auto 1fr; gap: 10px; text-align: left; }
+            .pb-sheet:not(.pdf-exporting) .pb-logo-box { width: 52px; height: 52px; padding: 4px; }
+            .pb-sheet:not(.pdf-exporting) .pb-school-title { font-size: 1.08rem; line-height: 1.2; }
+            .pb-sheet:not(.pdf-exporting) .pb-school-tag { font-size: 0.72rem; }
+            .pb-sheet:not(.pdf-exporting) .pb-badge-pill { font-size: 0.78rem; padding: 5px 12px; margin-top: 6px; }
+            .pb-sheet:not(.pdf-exporting) .pb-profile-card { grid-template-columns: 1fr; gap: 10px; padding: 12px 14px; }
+            .pb-sheet:not(.pdf-exporting) .pb-p-sep { border-left: none; padding-left: 0; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+            .pb-sheet:not(.pdf-exporting) .pb-top-selector { flex-direction: column; align-items: stretch; gap: 10px; }
+            .pb-sheet:not(.pdf-exporting) .pb-top-selector select,
+            .pb-sheet:not(.pdf-exporting) .pb-top-selector input { width: 100%; }
+            .pb-sheet:not(.pdf-exporting) .pb-summary-row,
+            .pb-sheet:not(.pdf-exporting) .pb-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+            .pb-sheet:not(.pdf-exporting) .pb-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; border-left: none; padding-left: 0; margin-top: 8px; }
+            .pb-sheet:not(.pdf-exporting) .pb-tabs button { padding: 8px 6px; font-size: 0.76rem; justify-content: center; text-align: center; }
+
+            /* Mobile Statement Cards (No Horizontal Scrolling) */
+            .pb-sheet:not(.pdf-exporting) .pb-table-wrap { border: none; background: transparent; overflow: visible; border-radius: 0; }
+            .pb-sheet:not(.pdf-exporting) .pb-table { min-width: 0; width: 100%; display: block; }
+            .pb-sheet:not(.pdf-exporting) .pb-table thead { display: none; }
+            .pb-sheet:not(.pdf-exporting) .pb-table tbody { display: flex; flex-direction: column; gap: 10px; }
+            .pb-sheet:not(.pdf-exporting) .pb-table tbody tr.pb-row {
+                display: block;
+                background: #ffffff;
+                border: 1.5px solid #e2e8f0;
+                border-radius: 14px;
+                padding: 12px 13px;
+                box-shadow: 0 3px 10px rgba(15, 23, 66, 0.04);
+            }
+            .pb-sheet:not(.pdf-exporting) .pb-table tbody td {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+                width: 100% !important;
+                border: none !important;
+                padding: 5px 0 !important;
+                background: transparent !important;
+                text-align: right !important;
+                white-space: normal !important;
+                font-size: 0.86rem;
+            }
+            .pb-sheet:not(.pdf-exporting) .pb-table tbody td::before {
+                content: attr(data-label);
+                font-size: 0.69rem;
+                font-weight: 800;
+                text-transform: uppercase;
+                color: #64748b;
+                letter-spacing: 0.03em;
+                text-align: left;
+                flex-shrink: 0;
+            }
+            .pb-sheet:not(.pdf-exporting) .pb-table tbody td.pb-cell-particulars {
+                display: block;
+                text-align: left !important;
+                border-top: 1px dashed #e2e8f0 !important;
+                border-bottom: 1px dashed #e2e8f0 !important;
+                padding: 8px 0 !important;
+                margin: 4px 0 !important;
+            }
+            .pb-sheet:not(.pdf-exporting) .pb-table tbody td.pb-cell-particulars::before { display: none; }
+            .pb-sheet:not(.pdf-exporting) .pb-table tbody td.col-debit { color: #9f1239; font-weight: 800; }
+            .pb-sheet:not(.pdf-exporting) .pb-table tbody td.col-credit { color: #15803d; font-weight: 800; }
+            .pb-sheet:not(.pdf-exporting) .pb-table tfoot { display: block; margin-top: 12px; }
+            .pb-sheet:not(.pdf-exporting) .pb-table tfoot tr {
+                display: grid;
+                grid-template-columns: 1fr 1fr 1fr;
+                border-radius: 14px;
+                overflow: hidden;
+                border: 1.5px solid #cbd5e1;
+            }
+            .pb-sheet:not(.pdf-exporting) .pb-table tfoot td.tot-label { grid-column: 1 / -1; text-align: center !important; padding: 8px 10px !important; font-size: 0.85rem; }
+            .pb-sheet:not(.pdf-exporting) .pb-table tfoot td.tot-debit,
+            .pb-sheet:not(.pdf-exporting) .pb-table tfoot td.tot-credit,
+            .pb-sheet:not(.pdf-exporting) .pb-table tfoot td.tot-bal {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                text-align: center !important;
+                padding: 9px 6px !important;
+                font-size: 0.82rem !important;
+                border-top: none !important;
+            }
+            .pb-sheet:not(.pdf-exporting) .pb-table tfoot td.tot-debit::before { content: "BILLED"; font-size: 0.62rem; opacity: 0.85; margin-bottom: 2px; }
+            .pb-sheet:not(.pdf-exporting) .pb-table tfoot td.tot-credit::before { content: "PAID"; font-size: 0.62rem; opacity: 0.85; margin-bottom: 2px; }
+            .pb-sheet:not(.pdf-exporting) .pb-table tfoot td.tot-bal::before { content: "BALANCE"; font-size: 0.62rem; opacity: 0.85; margin-bottom: 2px; }
+            .pb-sheet:not(.pdf-exporting) .pb-footer-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+            .pb-sheet:not(.pdf-exporting) .pb-footer-bar > div,
+            .pb-sheet:not(.pdf-exporting) .pb-footer-bar button,
+            .pb-sheet:not(.pdf-exporting) .pb-footer-bar a,
+            .pb-sheet:not(.pdf-exporting) .pb-footer-bar select { width: 100%; justify-content: center; }
         }
         /* Crisp A4 Landscape Layout for both PDF Export & Print */
         .print-only-sign { display: none; }
@@ -587,14 +676,14 @@ $student_photo_url = !empty($photo_raw) ? ($base_app_url . '/' . ltrim($photo_ra
                                 <?php else: ?>
                                     <?php foreach ($entries as $idx => $row): ?>
                                         <tr class="pb-row" data-type="<?php echo $row['entry_type']; ?>">
-                                            <td style="text-align:center; font-weight:700;"><?php echo $idx + 1; ?>.</td>
-                                            <td style="white-space:nowrap; text-align:center;">
+                                            <td data-label="S.No" style="text-align:center; font-weight:700;"><?php echo $idx + 1; ?>.</td>
+                                            <td data-label="Date &amp; Time" style="white-space:nowrap; text-align:center;">
                                                 <div><?php echo format_en_date($row['sort_date']); ?></div>
                                                 <?php if (!empty($row['time_label'])): ?>
                                                     <div style="font-size:0.72rem; color:#64748b; font-weight:600; margin-top:2px;"><?php echo htmlspecialchars($row['time_label']); ?></div>
                                                 <?php endif; ?>
                                             </td>
-                                            <td>
+                                            <td class="pb-cell-particulars" data-label="Particulars">
                                                 <div class="entry-head">
                                                     <span style="font-weight:800; color:#0f2964;"><?php echo htmlspecialchars($row['title']); ?></span>
                                                     <span class="entry-ref"><?php echo htmlspecialchars($row['ref_code']); ?></span>
@@ -607,9 +696,9 @@ $student_photo_url = !empty($photo_raw) ? ($base_app_url . '/' . ltrim($photo_ra
                                                     <div class="entry-sub"><?php echo htmlspecialchars($row['sub_note']); ?></div>
                                                 <?php endif; ?>
                                             </td>
-                                            <td class="col-debit"><?php echo $row['debit'] > 0 ? format_inr($row['debit']) : '—'; ?></td>
-                                            <td class="col-credit"><?php echo $row['credit'] > 0 ? format_inr($row['credit']) : '—'; ?></td>
-                                            <td class="col-bal">
+                                            <td data-label="Bill (Debit)" class="col-debit"><?php echo $row['debit'] > 0 ? format_inr($row['debit']) : '—'; ?></td>
+                                            <td data-label="Paid (Credit)" class="col-credit"><?php echo $row['credit'] > 0 ? format_inr($row['credit']) : '—'; ?></td>
+                                            <td data-label="Balance" class="col-bal">
                                                 <?php if ($row['balance'] > 0): ?>
                                                     <span class="bal-due"><?php echo format_inr($row['balance']); ?> <small>(Due)</small></span>
                                                 <?php elseif ($row['balance'] < 0): ?>
