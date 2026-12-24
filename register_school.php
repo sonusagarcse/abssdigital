@@ -119,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_school_submi
                     <div class="fg"><label>Principal Name *</label><input type="text" name="principal_name" required placeholder="e.g. Dr. R. Sharma"></div>
                     <div class="fg"><label>Contact Mobile *</label><input type="text" name="phone" required placeholder="10-digit mobile"></div>
                     <div class="fg"><label>Official Email</label><input type="email" name="email" placeholder="info@yourschool.in"></div>
-                    <div class="fg"><label>Create Branch Username *</label><input type="text" name="admin_username" required placeholder="e.g. sunrise_admin"></div>
+                    <div class="fg"><label>Create School Login Username *</label><input type="text" name="admin_username" required placeholder="e.g. sunrise_admin"></div>
                     <div class="fg"><label>Create Password *</label><input type="password" name="admin_password" required minlength="6" placeholder="Min 6 characters"></div>
                 </div>
                 <div class="fg"><label>Campus Address</label><input type="text" name="address" placeholder="Full school address"></div>

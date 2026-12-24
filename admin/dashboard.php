@@ -1019,29 +1019,18 @@ $role_display = ucfirst(str_replace('_', ' ', $_SESSION['admin_role'] ?? 'Princi
             </div>
 
             <div class="topbar-right-ref">
-                <!-- Branch & Session Switcher Pill -->
-                <div class="branch-selector-wrap">
-                    <button type="button" class="branch-selector-btn" onclick="toggleTopPop('branchSessionPop', event)">
-                        <i class="fas fa-location-dot" style="color:#0f172a;"></i>
-                        <span>Branch : <?php echo htmlspecialchars($branch_label_top); ?></span>
-                        <i class="fas fa-chevron-down" style="font-size:0.72rem; color:#475569;"></i>
-                    </button>
-                    <div class="branch-pop" id="branchSessionPop">
-                        <div style="font-size:0.72rem; font-weight:800; color:#64748b; text-transform:uppercase; margin-bottom:6px;">Academic Session</div>
-                        <form method="GET">
-                            <select name="set_session" onchange="this.form.submit()" style="width:100%; padding:8px 10px; border:1.5px solid #cbd5e1; border-radius:9px; font-weight:700; font-family:inherit;">
-                                <?php foreach ($all_sessions as $sess): ?>
-                                    <option value="<?php echo (int)$sess['id']; ?>" <?php echo ((int)$sess['id'] === (int)$active_session['id']) ? 'selected' : ''; ?>>
-                                        Session: <?php echo htmlspecialchars($sess['session_label']); ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </form>
-                        <div style="margin-top:10px; padding-top:8px; border-top:1px solid #f1f5f9; font-size:0.76rem; color:#475569;">
-                            <strong>Code:</strong> <code><?php echo htmlspecialchars($tenant['school_code'] ?? ''); ?></code>
-                        </div>
-                    </div>
-                </div>
+                <!-- Direct Academic Session Switcher Pill -->
+                <form method="GET" class="branch-selector-btn" style="padding:5px 12px; margin:0;" title="Switch Academic Session">
+                    <i class="fas fa-calendar-alt" style="color:#0f172a;"></i>
+                    <span style="color:#475569; font-weight:700;">Session :</span>
+                    <select name="set_session" onchange="this.form.submit()" style="border:none; background:transparent; font-family:inherit; font-size:0.84rem; font-weight:800; color:#0f172a; outline:none; cursor:pointer; padding-right:4px;">
+                        <?php foreach ($all_sessions as $sess): ?>
+                            <option value="<?php echo (int)$sess['id']; ?>" <?php echo ((int)$sess['id'] === (int)$active_session['id']) ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars($sess['session_label']); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
 
                 <!-- Quick Search Button -->
                 <div style="position:relative;">

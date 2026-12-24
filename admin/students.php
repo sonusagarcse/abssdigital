@@ -123,8 +123,10 @@ if (!function_exists('compress_and_save_document')) {
 
 // Handle Add/Edit Student
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_student'])) {
-    $name               = mb_strtoupper(trim($_POST['name'] ?? ''), 'UTF-8');
-    $dob                = trim($_POST['dob'] ?? '');
+    $raw_name           = trim($_POST['name'] ?? '');
+    $name               = function_exists('mb_strtoupper') ? mb_strtoupper($raw_name, 'UTF-8') : strtoupper($raw_name);
+    $raw_dob            = trim($_POST['dob'] ?? '');
+    $dob                = ($raw_dob !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw_dob)) ? $raw_dob : null;
     $gender             = trim($_POST['gender'] ?? '');
     $home_address       = trim($_POST['home_address'] ?? '');
     $city               = trim($_POST['city'] ?? '');
@@ -155,7 +157,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_student'])) {
     $class_admitted     = trim($_POST['class_admitted']);
     $scholar_mode       = trim($_POST['scholar_mode']);
     $academic_group     = trim($_POST['academic_group'] ?? 'Group A');
-    $admission_date     = trim($_POST['admission_date']);
+    $raw_adm_date       = trim($_POST['admission_date'] ?? '');
+    $admission_date     = ($raw_adm_date !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw_adm_date)) ? $raw_adm_date : date('Y-m-d');
     $monthly_discount   = isset($_POST['monthly_discount']) ? (float)$_POST['monthly_discount'] : 0.00;
     $base_fee           = isset($_POST['base_fee']) ? (float)$_POST['base_fee'] : 0.00;
     $security_amount    = isset($_POST['security_amount']) ? (float)$_POST['security_amount'] : 0.00;
@@ -168,9 +171,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_student'])) {
     // Auto-create parent registry account if no parent_id is linked
     if (!$parent_id && !empty($parent_name)) {
         $clean_phone = preg_replace('/[^0-9]/', '', $phone);
-        $p_email = !empty($guardian_email) ? $guardian_email : ($clean_phone ? "parent_{$clean_phone}@abss.in" : "parent_" . time() . "@abss.in");
-        
         $tid = function_exists('current_tenant_id') ? current_tenant_id() : 1;
+        $p_email = !empty($guardian_email) ? $guardian_email : ($clean_phone ? "parent_{$tid}_{$clean_phone}@abss.in" : "parent_{$tid}_" . time() . "@abss.in");
+        
         // Check if a parent with this email or phone already exists in this tenant
         $p_check = $conn->prepare("SELECT id FROM parents WHERE COALESCE(tenant_id, 1) = ? AND (email = ? OR (phone = ? AND phone != '')) LIMIT 1");
         $p_check->bind_param("iss", $tid, $p_email, $phone);
@@ -184,6 +187,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_student'])) {
             $u_stmt->bind_param("sii", $phone, $parent_id, $tid);
             $u_stmt->execute();
         } else {
+            // Ensure email is globally unique before inserting (parents.email has UNIQUE constraint)
+            $g_chk = $conn->prepare("SELECT id FROM parents WHERE email = ? LIMIT 1");
+            if ($g_chk) {
+                $g_chk->bind_param("s", $p_email);
+                $g_chk->execute();
+                if ($g_chk->get_result()->num_rows > 0) {
+                    $p_email = "parent_{$tid}_" . ($clean_phone ?: time()) . "_" . random_int(10, 99) . "@abss.in";
+                }
+                $g_chk->close();
+            }
             // Create a new parent account: BOTH ID & PASSWORD are the Mobile Number (phone)
             $default_password = !empty($phone) ? $phone : '123456';
             $p_pass = password_hash($default_password, PASSWORD_DEFAULT);
@@ -339,41 +352,49 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_student'])) {
             $conn->query("UPDATE students SET admit_card = '" . $conn->real_escape_string($new_ac) . "' WHERE id = $new_id");
         }
 
-        // Dispatch Student Registration Email to Parent & Admin
-        require_once __DIR__ . '/../includes/mail_helper.php';
-        $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'abss.lkvmbihar.in';
-        $base_url = (strpos($host, 'localhost') !== false) ? "http://localhost/abss" : "$protocol://$host";
-        $login_url = "$base_url/parent/login.php";
+        // Dispatch Student Registration Email to Parent & Branch Admin (safe wrapper so SMTP issues never cause 500)
+        try {
+            require_once __DIR__ . '/../includes/mail_helper.php';
+            $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $host = $_SERVER['HTTP_HOST'] ?? 'abss.lkvmbihar.in';
+            $base_url = (strpos($host, 'localhost') !== false) ? "http://localhost/abss" : "$protocol://$host";
+            $login_url = "$base_url/parent/login.php";
+            $stu_school_label = trim((string)($t_info['school_name'] ?? 'ABSS'));
 
-        $welcome_html = get_base_template(
-            "Student Enrollment Confirmation",
-            '<div class="greeting">Welcome to ABSS Family!</div>
-             <p>Dear <strong>' . htmlspecialchars($parent_name) . '</strong>,</p>
-             <p>Student <strong>' . htmlspecialchars($name) . '</strong> has been enrolled successfully in <strong>Awasiya Bal Shikshan Sansthan</strong>.</p>
-             <div class="info-card">
-                 <table role="presentation" width="100%">
-                     <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Registration No</td><td style="padding:8px 0; font-weight:900; color:#2563eb; text-align:right;">' . htmlspecialchars($reg_no) . '</td></tr>
-                     <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Student Name</td><td style="padding:8px 0; font-weight:900; color:#0f172a; text-align:right;">' . htmlspecialchars($name) . '</td></tr>
-                     <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Target School</td><td style="padding:8px 0; font-weight:900; color:#0f172a; text-align:right;">' . htmlspecialchars($target_school) . '</td></tr>
-                     <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Class / Batch</td><td style="padding:8px 0; font-weight:900; color:#0f172a; text-align:right;">' . htmlspecialchars($class_admitted) . '</td></tr>
-                     <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Scholar Mode</td><td style="padding:8px 0; font-weight:900; color:#0f172a; text-align:right;">' . htmlspecialchars($scholar_mode) . '</td></tr>
-                 </table>
-             </div>
-             <div style="background:#f8fafc; padding:15px; border-radius:12px; border:1px solid #e2e8f0; font-size:14px; margin-bottom:20px;">
-                 <div><strong>Parent Portal Login:</strong> <a href="' . $login_url . '" style="color:#2563eb;">' . $login_url . '</a></div>
-                 <div><strong>Registered Phone / Password:</strong> ' . htmlspecialchars($phone) . '</div>
-             </div>
-             <a href="' . $login_url . '" style="background:#2563eb; color:#fff; padding:12px 24px; border-radius:50px; text-decoration:none; font-weight:800; display:inline-block;">Access Parent Portal →</a>'
-        );
+            $welcome_html = get_base_template(
+                "Student Enrollment Confirmation",
+                '<div class="greeting">Welcome to ' . htmlspecialchars($stu_school_label) . '!</div>
+                 <p>Dear <strong>' . htmlspecialchars($parent_name) . '</strong>,</p>
+                 <p>Student <strong>' . htmlspecialchars($name) . '</strong> has been enrolled successfully in <strong>' . htmlspecialchars($stu_school_label) . '</strong>.</p>
+                 <div class="info-card">
+                     <table role="presentation" width="100%">
+                         <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Registration No</td><td style="padding:8px 0; font-weight:900; color:#2563eb; text-align:right;">' . htmlspecialchars($reg_no) . '</td></tr>
+                         <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Student Name</td><td style="padding:8px 0; font-weight:900; color:#0f172a; text-align:right;">' . htmlspecialchars($name) . '</td></tr>
+                         <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Target School</td><td style="padding:8px 0; font-weight:900; color:#0f172a; text-align:right;">' . htmlspecialchars($target_school) . '</td></tr>
+                         <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Class / Batch</td><td style="padding:8px 0; font-weight:900; color:#0f172a; text-align:right;">' . htmlspecialchars($class_admitted) . '</td></tr>
+                         <tr><td style="padding:8px 0; font-weight:700; color:#64748b;">Scholar Mode</td><td style="padding:8px 0; font-weight:900; color:#0f172a; text-align:right;">' . htmlspecialchars($scholar_mode) . '</td></tr>
+                     </table>
+                 </div>
+                 <div style="background:#f8fafc; padding:15px; border-radius:12px; border:1px solid #e2e8f0; font-size:14px; margin-bottom:20px;">
+                     <div><strong>Parent Portal Login:</strong> <a href="' . $login_url . '" style="color:#2563eb;">' . $login_url . '</a></div>
+                     <div><strong>Registered Phone / Password:</strong> ' . htmlspecialchars($phone) . '</div>
+                 </div>
+                 <a href="' . $login_url . '" style="background:#2563eb; color:#fff; padding:12px 24px; border-radius:50px; text-decoration:none; font-weight:800; display:inline-block;">Access Parent Portal →</a>'
+            );
 
-        if (!empty($guardian_email)) {
-            send_smtp_email($guardian_email, "Welcome to ABSS - Student Registration (" . $name . ")", $welcome_html);
+            if (!empty($guardian_email) && filter_var($guardian_email, FILTER_VALIDATE_EMAIL)) {
+                @send_smtp_email($guardian_email, "Student Registration (" . $name . ") - " . $stu_school_label, $welcome_html);
+            }
+            $branch_notify_email = trim((string)($t_info['email'] ?? ''));
+            if ($branch_notify_email !== '' && filter_var($branch_notify_email, FILTER_VALIDATE_EMAIL)) {
+                @send_smtp_email($branch_notify_email, "New Student Enrolled - " . $name . " (" . $reg_no . ")", $welcome_html);
+            }
+        } catch (Throwable $mailErr) {
+            error_log("Student welcome email failed: " . $mailErr->getMessage());
         }
-        send_smtp_email('abssimamganj@gmail.com', "New Student Enrolled - " . $name . " (" . $reg_no . ")", $welcome_html);
     }
     
-    header("Location: students.php");
+    header("Location: students");
     exit();
 }
 
