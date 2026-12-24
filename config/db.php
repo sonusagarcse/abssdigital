@@ -30,7 +30,7 @@ function getDB() {
  */
 function runAutoMigrator($conn) {
     // Fast-path lock: run schema migrations once per version instead of on every HTTP request
-    $schema_version = '2026_12_23_v1';
+    $schema_version = '2026_12_24_v1';
     $lock_dir = __DIR__ . '/../logs';
     $lock_file = $lock_dir . '/.schema_lock_' . $schema_version;
     if (is_file($lock_file)) {
@@ -1321,6 +1321,7 @@ function runAutoMigrator($conn) {
                 'principal_photo_path' => "ALTER TABLE saas_tenants ADD COLUMN principal_photo_path VARCHAR(255) NULL",
                 'principal_aadhaar_path' => "ALTER TABLE saas_tenants ADD COLUMN principal_aadhaar_path VARCHAR(255) NULL",
                 'principal_pan_path' => "ALTER TABLE saas_tenants ADD COLUMN principal_pan_path VARCHAR(255) NULL",
+                'state_code' => "ALTER TABLE saas_tenants ADD COLUMN state_code VARCHAR(10) NULL DEFAULT 'BR' AFTER address",
             ];
             foreach ($saasExtraCols as $cName => $cSql) {
                 $chkC = $conn->query("SHOW COLUMNS FROM saas_tenants LIKE '$cName'");

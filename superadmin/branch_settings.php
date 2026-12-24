@@ -25,18 +25,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_lifecycle_policy
     }
 }
 
-// Approve Pending School for X-Day Demo Trial
+// Approve Pending School for X-Day Demo Trial (and assign ABSS-{STATE}001 Branch Code)
 if (isset($_GET['approve_trial']) && is_numeric($_GET['approve_trial'])) {
     $tid_a = (int)$_GET['approve_trial'];
     if ($tid_a > 1) {
+        $tq = $conn->prepare("SELECT school_code, state_code FROM saas_tenants WHERE id = ? LIMIT 1");
+        $t_info = null;
+        if ($tq) {
+            $tq->bind_param("i", $tid_a);
+            $tq->execute();
+            $t_info = $tq->get_result()->fetch_assoc();
+            $tq->close();
+        }
+        $cur_code = (string)($t_info['school_code'] ?? '');
+        $st_code = (string)($t_info['state_code'] ?? 'BR');
+        $assigned_code = $cur_code;
+        if ($cur_code === '' || stripos($cur_code, 'REQ-') === 0 || stripos($cur_code, 'PENDING-') === 0) {
+            $assigned_code = generate_next_abss_branch_code($conn, $st_code);
+        }
+
         $t_days = (int)$lifecycle['trial_days'];
         $t_end = date('Y-m-d', strtotime("+{$t_days} days"));
-        $st_a = $conn->prepare("UPDATE saas_tenants SET subscription_status = 'trial', trial_ends_at = ?, approved_at = NOW(), hold_started_at = NULL WHERE id = ?");
+        $st_a = $conn->prepare("UPDATE saas_tenants SET subscription_status = 'trial', school_code = ?, trial_ends_at = ?, approved_at = NOW(), hold_started_at = NULL WHERE id = ?");
         if ($st_a) {
-            $st_a->bind_param("si", $t_end, $tid_a);
+            $st_a->bind_param("ssi", $assigned_code, $t_end, $tid_a);
             $st_a->execute();
             $st_a->close();
-            $msg = "School #$tid_a approved for {$t_days}-Day Demo Trial (ends " . date('d M Y', strtotime($t_end)) . ").";
+            $msg = "School #$tid_a approved for {$t_days}-Day Demo Trial (ends " . date('d M Y', strtotime($t_end)) . "). Branch Code: <strong>" . htmlspecialchars($assigned_code) . "</strong>";
         }
     }
 }
@@ -92,8 +107,20 @@ if (isset($_GET['toggle_status']) && is_numeric($_GET['toggle_status'])) {
             $st_u = $conn->prepare("UPDATE saas_tenants SET subscription_status = 'hold', hold_started_at = COALESCE(hold_started_at, CURDATE()) WHERE id = ?");
             $st_u->bind_param("i", $tid_t);
         } elseif ($new_st === 'active') {
-            $st_u = $conn->prepare("UPDATE saas_tenants SET subscription_status = 'active', hold_started_at = NULL, paid_at = COALESCE(paid_at, NOW()) WHERE id = ?");
-            $st_u->bind_param("i", $tid_t);
+            $tq = $conn->prepare("SELECT school_code, state_code FROM saas_tenants WHERE id = ? LIMIT 1");
+            $t_info = null;
+            if ($tq) {
+                $tq->bind_param("i", $tid_t);
+                $tq->execute();
+                $t_info = $tq->get_result()->fetch_assoc();
+                $tq->close();
+            }
+            $cur_code = (string)($t_info['school_code'] ?? '');
+            $assigned_code = ($cur_code === '' || stripos($cur_code, 'REQ-') === 0 || stripos($cur_code, 'PENDING-') === 0)
+                ? generate_next_abss_branch_code($conn, (string)($t_info['state_code'] ?? 'BR'))
+                : $cur_code;
+            $st_u = $conn->prepare("UPDATE saas_tenants SET subscription_status = 'active', school_code = ?, hold_started_at = NULL, paid_at = COALESCE(paid_at, NOW()), approved_at = COALESCE(approved_at, NOW()) WHERE id = ?");
+            $st_u->bind_param("si", $assigned_code, $tid_t);
         } else {
             $st_u = $conn->prepare("UPDATE saas_tenants SET subscription_status = ? WHERE id = ?");
             $st_u->bind_param("si", $new_st, $tid_t);
@@ -115,6 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_school'])) {
         'email' => $_POST['email'] ?? '',
         'phone' => $_POST['phone'] ?? '',
         'address' => $_POST['address'] ?? '',
+        'state_code' => $_POST['state_code'] ?? 'BR',
         'plan_id' => 1,
         'subscription_status' => $_POST['subscription_status'] ?? 'active',
         'admin_username' => $_POST['admin_username'] ?? '',
@@ -330,7 +358,21 @@ if (function_exists('get_saas_table_exists') && get_saas_table_exists($conn, 'sa
                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
                     <div class="fg"><label>School Name *</label><input type="text" name="school_name" required placeholder="e.g. ABSS Public School"></div>
                     <div class="fg"><label>Branch / City *</label><input type="text" name="branch_name" required placeholder="e.g. Gaya / Sherghati"></div>
-                    <div class="fg"><label>School Code (Optional)</label><input type="text" name="school_code" placeholder="Auto e.g. ABSS-GYA"></div>
+                    <div class="fg"><label>School Code (Optional)</label><input type="text" name="school_code" placeholder="Auto e.g. ABSS-BR001"></div>
+                    <div class="fg"><label>State *</label>
+                        <select name="state_code">
+                            <option value="BR" selected>Bihar (BR)</option>
+                            <option value="JH">Jharkhand (JH)</option>
+                            <option value="UP">Uttar Pradesh (UP)</option>
+                            <option value="WB">West Bengal (WB)</option>
+                            <option value="DL">Delhi (DL)</option>
+                            <option value="MH">Maharashtra (MH)</option>
+                            <option value="MP">Madhya Pradesh (MP)</option>
+                            <option value="RJ">Rajasthan (RJ)</option>
+                            <option value="HR">Haryana (HR)</option>
+                            <option value="OD">Odisha (OD)</option>
+                        </select>
+                    </div>
                     <div class="fg"><label>Principal Name</label><input type="text" name="principal_name" placeholder="e.g. Rajesh Sir"></div>
                     <div class="fg"><label>Status</label>
                         <select name="subscription_status">

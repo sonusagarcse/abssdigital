@@ -206,11 +206,10 @@ $is_reports_active = in_array($current_page, ['whatsapp', 'notices', 'tickets'])
         <div class="sidebar-crest" style="width:72px; height:72px; border-radius:18px; background:#ffffff; padding:6px; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 22px rgba(0,0,0,0.28); overflow:hidden;">
             <img src="<?php echo htmlspecialchars($tenant_logo_url); ?>" alt="<?php echo $tenant_short_name; ?> Logo" onerror="this.onerror=null;this.src='<?php echo $base_app_url; ?>/assets/logo.png';" style="width:100%; height:100%; object-fit:contain; border-radius:12px;">
         </div>
-        <span style="display:block; color:#ffffff; font-size:1rem; font-weight:800; line-height:1.2; letter-spacing:-0.01em; margin-top:4px; word-break:break-word;"><?php echo $tenant_short_name; ?></span>
-        <?php if ($tenant_school_label !== '' && strcasecmp($tenant_school_label, $tenant_branch_label) !== 0): ?>
+        <span style="display:block; color:#ffffff; font-size:1.05rem; font-weight:800; line-height:1.2; letter-spacing:0.05em; margin-top:4px; word-break:break-word;"><?php echo $tenant_code_badge; ?></span>
+        <?php if ($tenant_school_label !== ''): ?>
             <div style="color:rgba(224,231,255,0.82); font-size:0.7rem; font-weight:600; line-height:1.25; max-width:210px;"><?php echo htmlspecialchars($tenant_school_label); ?></div>
         <?php endif; ?>
-        <small style="display:inline-block; margin-top:2px; background:rgba(139,92,246,0.28); border:1px solid rgba(196,181,253,0.35); color:#e9d5ff; padding:2px 10px; border-radius:999px; font-size:0.65rem; font-weight:800; letter-spacing:0.06em;"><?php echo $tenant_code_badge; ?></small>
     </div>
 
     <ul class="nav-menu">

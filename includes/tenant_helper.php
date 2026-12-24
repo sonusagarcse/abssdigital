@@ -290,6 +290,65 @@ if (!function_exists('tenant_upload_paths')) {
     }
 }
 
+if (!function_exists('generate_next_abss_branch_code')) {
+    /**
+     * Generate sequential branch code in format ABSS-{STATE}001 (e.g. ABSS-BR001).
+     */
+    function generate_next_abss_branch_code($conn, string $state_code = 'BR'): string
+    {
+        $st = strtoupper(preg_replace('/[^A-Z]/i', '', $state_code));
+        if (strlen($st) !== 2) {
+            $st = 'BR';
+        }
+        $prefix = 'ABSS-' . $st;
+        $like = $prefix . '%';
+        $max_num = 0;
+
+        $q = $conn->prepare("SELECT school_code FROM saas_tenants WHERE school_code LIKE ?");
+        if ($q) {
+            $q->bind_param("s", $like);
+            $q->execute();
+            $res = $q->get_result();
+            while ($row = $res->fetch_assoc()) {
+                if (preg_match('/^ABSS-' . preg_quote($st, '/') . '(\d+)$/i', (string)$row['school_code'], $m)) {
+                    $n = (int)$m[1];
+                    if ($n > $max_num) $max_num = $n;
+                }
+            }
+            $q->close();
+        }
+
+        if (get_saas_table_exists($conn, 'saas_archived_contacts')) {
+            $qa = $conn->prepare("SELECT school_code FROM saas_archived_contacts WHERE school_code LIKE ?");
+            if ($qa) {
+                $qa->bind_param("s", $like);
+                $qa->execute();
+                $ares = $qa->get_result();
+                while ($row = $ares->fetch_assoc()) {
+                    if (preg_match('/^ABSS-' . preg_quote($st, '/') . '(\d+)$/i', (string)$row['school_code'], $m)) {
+                        $n = (int)$m[1];
+                        if ($n > $max_num) $max_num = $n;
+                    }
+                }
+                $qa->close();
+            }
+        }
+
+        $next = $max_num + 1;
+        while (true) {
+            $candidate = $prefix . str_pad((string)$next, 3, '0', STR_PAD_LEFT);
+            $chk = $conn->prepare("SELECT id FROM saas_tenants WHERE school_code = ? LIMIT 1");
+            if (!$chk) return $candidate;
+            $chk->bind_param("s", $candidate);
+            $chk->execute();
+            $exists = $chk->get_result()->num_rows > 0;
+            $chk->close();
+            if (!$exists) return $candidate;
+            $next++;
+        }
+    }
+}
+
 if (!function_exists('provision_new_saas_tenant')) {
     /**
      * Create a new School/Branch Tenant with starter sessions, document types,
@@ -304,6 +363,10 @@ if (!function_exists('provision_new_saas_tenant')) {
         $email = trim((string)($input['email'] ?? ''));
         $phone = trim((string)($input['phone'] ?? ''));
         $address = trim((string)($input['address'] ?? ''));
+        $state_code = strtoupper(preg_replace('/[^A-Z]/i', '', (string)($input['state_code'] ?? 'BR')));
+        if (strlen($state_code) !== 2) {
+            $state_code = 'BR';
+        }
         $plan_id = max(1, (int)($input['plan_id'] ?? 1));
         $admin_username = trim((string)($input['admin_username'] ?? ''));
         $admin_password = (string)($input['admin_password'] ?? '');
@@ -335,25 +398,35 @@ if (!function_exists('provision_new_saas_tenant')) {
             $i++;
         }
 
-        // Generate unique school_code
+        // Generate school_code: pending registrations get a temporary REQ-XXXXX code until Admin approves;
+        // approved/active schools immediately get ABSS-{STATE}001 (e.g. ABSS-BR001).
         $raw_code = strtoupper(preg_replace('/[^A-Z0-9\-]/i', '', (string)($input['school_code'] ?? '')));
-        if ($raw_code === '') {
-            $prefix = strtoupper(substr(preg_replace('/[^A-Z0-9]/i', '', $slug), 0, 4)) ?: 'SCH';
-            $raw_code = $prefix . '-' . random_int(100, 999);
-        }
-        $school_code = $raw_code;
-        $c_idx = 1;
-        while (true) {
-            $chk = $conn->prepare("SELECT id FROM saas_tenants WHERE school_code = ? LIMIT 1");
-            $chk->bind_param("s", $school_code);
-            $chk->execute();
-            if ($chk->get_result()->num_rows === 0) {
+        if ($status === 'pending' && $raw_code === '') {
+            do {
+                $school_code = 'REQ-' . random_int(10000, 99999);
+                $chk = $conn->prepare("SELECT id FROM saas_tenants WHERE school_code = ? LIMIT 1");
+                $chk->bind_param("s", $school_code);
+                $chk->execute();
+                $dup = $chk->get_result()->num_rows > 0;
                 $chk->close();
-                break;
+            } while ($dup);
+        } elseif ($raw_code === '') {
+            $school_code = generate_next_abss_branch_code($conn, $state_code);
+        } else {
+            $school_code = $raw_code;
+            $c_idx = 1;
+            while (true) {
+                $chk = $conn->prepare("SELECT id FROM saas_tenants WHERE school_code = ? LIMIT 1");
+                $chk->bind_param("s", $school_code);
+                $chk->execute();
+                if ($chk->get_result()->num_rows === 0) {
+                    $chk->close();
+                    break;
+                }
+                $chk->close();
+                $school_code = $raw_code . $c_idx;
+                $c_idx++;
             }
-            $chk->close();
-            $school_code = $raw_code . $c_idx;
-            $c_idx++;
         }
 
         // Ensure unique admin username
@@ -372,13 +445,13 @@ if (!function_exists('provision_new_saas_tenant')) {
         $approved_at = ($status === 'trial' || $status === 'active') ? date('Y-m-d H:i:s') : null;
         $stmt = $conn->prepare("
             INSERT INTO saas_tenants
-            (school_code, school_name, branch_name, tagline, slug, principal_name, email, phone, address, logo_path, plan_id, subscription_status, trial_ends_at, approved_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'assets/logo.png', ?, ?, ?, ?)
+            (school_code, school_name, branch_name, tagline, slug, principal_name, email, phone, address, state_code, logo_path, plan_id, subscription_status, trial_ends_at, approved_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'assets/logo.png', ?, ?, ?, ?)
         ");
         $stmt->bind_param(
-            "sssssssssisss",
+            "ssssssssssisss",
             $school_code, $school_name, $branch_name, $tagline, $slug,
-            $principal_name, $email, $phone, $address, $plan_id, $status, $trial_ends, $approved_at
+            $principal_name, $email, $phone, $address, $state_code, $plan_id, $status, $trial_ends, $approved_at
         );
         if (!$stmt->execute()) {
             $err = $stmt->error;

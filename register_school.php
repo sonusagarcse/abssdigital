@@ -18,6 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_school_submi
             'email' => $_POST['email'] ?? '',
             'phone' => $_POST['phone'] ?? '',
             'address' => $_POST['address'] ?? '',
+            'state_code' => $_POST['state_code'] ?? 'BR',
             'plan_id' => 1,
             'subscription_status' => 'pending',
             'admin_username' => $_POST['admin_username'] ?? '',
@@ -66,7 +67,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_school_submi
                 <h1 style="margin:0 0 8px; color:#131943;">Registration Submitted!</h1>
                 <p style="color:#475569; margin:0 0 18px;">Your school registration is <strong>waiting for Admin Approval</strong>. Once our team speaks with you and approves your request, your <strong><?php echo (int)$trial_days_cfg; ?>-Day Full Demo Trial</strong> will be activated.</p>
                 <div style="background:#f5f0ff; border:1px solid #ddd6fe; border-radius:14px; padding:16px; text-align:left; margin-bottom:20px;">
-                    <div><strong>School Code:</strong> <code><?php echo htmlspecialchars($created['school_code']); ?></code></div>
+                    <div><strong>Request Reference:</strong> <code><?php echo htmlspecialchars($created['school_code']); ?></code></div>
+                    <div style="margin-top:6px;"><strong>Branch Code:</strong> <span style="color:#6d28d9; font-weight:700;">Will be generated (e.g. ABSS-BR001) upon Admin approval</span></div>
                     <div style="margin-top:6px;"><strong>Workspace URL:</strong> <code>/s/<?php echo htmlspecialchars($created['slug']); ?>/branch</code></div>
                     <div style="margin-top:6px;"><strong>Status:</strong> <span style="background:#fef3c7; color:#b45309; padding:2px 9px; border-radius:999px; font-size:0.78rem; font-weight:800;">WAITING FOR APPROVAL</span></div>
                 </div>
@@ -90,12 +92,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['register_school_submi
                 <div class="grid2">
                     <div class="fg"><label>School / Academy Name *</label><input type="text" name="school_name" required placeholder="e.g. Sunrise Public School"></div>
                     <div class="fg"><label>Branch / City *</label><input type="text" name="branch_name" required placeholder="e.g. Gaya Branch"></div>
+                    <div class="fg"><label>State *</label>
+                        <select name="state_code" required>
+                            <option value="BR" selected>Bihar (BR)</option>
+                            <option value="JH">Jharkhand (JH)</option>
+                            <option value="UP">Uttar Pradesh (UP)</option>
+                            <option value="WB">West Bengal (WB)</option>
+                            <option value="DL">Delhi (DL)</option>
+                            <option value="MH">Maharashtra (MH)</option>
+                            <option value="MP">Madhya Pradesh (MP)</option>
+                            <option value="RJ">Rajasthan (RJ)</option>
+                            <option value="HR">Haryana (HR)</option>
+                            <option value="PB">Punjab (PB)</option>
+                            <option value="OD">Odisha (OD)</option>
+                            <option value="CG">Chhattisgarh (CG)</option>
+                            <option value="AS">Assam (AS)</option>
+                            <option value="UK">Uttarakhand (UK)</option>
+                            <option value="KA">Karnataka (KA)</option>
+                            <option value="TN">Tamil Nadu (TN)</option>
+                            <option value="GJ">Gujarat (GJ)</option>
+                            <option value="TG">Telangana (TG)</option>
+                            <option value="AP">Andhra Pradesh (AP)</option>
+                            <option value="KL">Kerala (KL)</option>
+                        </select>
+                    </div>
                     <div class="fg"><label>Principal Name *</label><input type="text" name="principal_name" required placeholder="e.g. Dr. R. Sharma"></div>
                     <div class="fg"><label>Contact Mobile *</label><input type="text" name="phone" required placeholder="10-digit mobile"></div>
+                    <div class="fg"><label>Official Email</label><input type="email" name="email" placeholder="info@yourschool.in"></div>
                     <div class="fg"><label>Create Branch Username *</label><input type="text" name="admin_username" required placeholder="e.g. sunrise_admin"></div>
                     <div class="fg"><label>Create Password *</label><input type="password" name="admin_password" required minlength="6" placeholder="Min 6 characters"></div>
                 </div>
-                <div class="fg"><label>Official Email</label><input type="email" name="email" placeholder="info@yourschool.in"></div>
                 <div class="fg"><label>Campus Address</label><input type="text" name="address" placeholder="Full school address"></div>
                 <button type="submit" name="register_school_submit" class="btn-v">Launch School Workspace &rarr;</button>
             </form>

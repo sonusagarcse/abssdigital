@@ -273,7 +273,7 @@ if (function_exists('get_saas_table_exists') && get_saas_table_exists($conn, 'ac
                 $activities[] = [
                     'ts' => strtotime($r['created_at']),
                     'icon' => 'fa-bolt', 'bg' => '#fef3c7', 'color' => '#b45309',
-                    'text' => mb_strimwidth($txt, 0, 72, '...'),
+                    'text' => function_exists('mb_strimwidth') ? mb_strimwidth($txt, 0, 72, '...') : (strlen($txt) > 72 ? substr($txt, 0, 69) . '...' : $txt),
                     'url' => 'dashboard',
                 ];
             }
