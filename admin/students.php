@@ -303,18 +303,62 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_student'])) {
         $stmt->bind_param($types, ...$params);
         $stmt->execute();
         $new_id = $conn->insert_id;
-        // Generate Registration Number: IMG/branch prefix + 2-digit year + 4-digit sequential
-        $t_info = function_exists('get_active_tenant') ? get_active_tenant($conn) : [];
-        $code_prefix = ($tid === 1) ? 'IMG' : strtoupper(substr(preg_replace('/[^A-Z0-9]/', '', $t_info['school_code'] ?? 'SCH'), 0, 3));
-        $prefix = ($code_prefix ?: 'SCH') . date('y');
-        $reg_res = $conn->query("SELECT reg_no FROM students WHERE COALESCE(tenant_id, 1) = $tid AND reg_no LIKE '{$prefix}%' ORDER BY reg_no DESC LIMIT 1");
-        $next_num = 1;
-        if ($reg_res && $row = $reg_res->fetch_assoc()) {
-            $last_num = intval(substr($row['reg_no'], strlen($prefix)));
-            $next_num = $last_num + 1;
+        // Generate unique branch-scoped Registration Number:
+        // Tenant #1 (Imamganj): IMG{YY}{0001} -> e.g. IMG260001
+        // Other Branches: {STATE}{BR_NO_2+}{YY}{0001} -> e.g. BR01260001 (100th branch -> BR100260001)
+        $t_info = function_exists('get_active_tenant') ? get_active_tenant($conn, true) : [];
+        if ($tid === 1) {
+            $prefix = 'IMG' . date('y');
+        } else {
+            $sc_raw = strtoupper(trim((string)($t_info['school_code'] ?? '')));
+            $st_part = strtoupper(preg_replace('/[^A-Z]/', '', (string)($t_info['state_code'] ?? 'BR')));
+            if (strlen($st_part) !== 2) $st_part = 'BR';
+            $br_num = $tid;
+            if (preg_match('/^ABSS-([A-Z]{2})(\d+)$/', $sc_raw, $cm)) {
+                $st_part = $cm[1];
+                $br_num = (int)$cm[2];
+            } elseif (preg_match('/(\d+)$/', $sc_raw, $cm)) {
+                $br_num = (int)$cm[1];
+            }
+            $br_part = ($br_num < 100) ? str_pad((string)$br_num, 2, '0', STR_PAD_LEFT) : (string)$br_num;
+            $prefix = $st_part . $br_part . date('y');
         }
-        $reg_no = $prefix . str_pad($next_num, 4, '0', STR_PAD_LEFT);
-        $conn->query("UPDATE students SET reg_no = '$reg_no' WHERE id = $new_id");
+
+        $next_num = 1;
+        $like_prefix = $prefix . '%';
+        $reg_stmt = $conn->prepare("SELECT reg_no FROM students WHERE COALESCE(tenant_id, 1) = ? AND reg_no LIKE ? ORDER BY id DESC LIMIT 100");
+        if ($reg_stmt) {
+            $reg_stmt->bind_param("is", $tid, $like_prefix);
+            $reg_stmt->execute();
+            $r_res = $reg_stmt->get_result();
+            $max_seq = 0;
+            while ($r_row = $r_res->fetch_assoc()) {
+                $tail = substr((string)$r_row['reg_no'], strlen($prefix));
+                if (ctype_digit($tail) && (int)$tail > $max_seq) {
+                    $max_seq = (int)$tail;
+                }
+            }
+            $reg_stmt->close();
+            $next_num = $max_seq + 1;
+        }
+
+        // Global uniqueness guarantee across all branches
+        do {
+            $reg_no = $prefix . str_pad((string)$next_num, 4, '0', STR_PAD_LEFT);
+            $g_reg = $conn->prepare("SELECT id FROM students WHERE reg_no = ? LIMIT 1");
+            $g_reg->bind_param("s", $reg_no);
+            $g_reg->execute();
+            $reg_exists = $g_reg->get_result()->num_rows > 0;
+            $g_reg->close();
+            if ($reg_exists) $next_num++;
+        } while ($reg_exists);
+
+        $upd_reg = $conn->prepare("UPDATE students SET reg_no = ? WHERE id = ?");
+        if ($upd_reg) {
+            $upd_reg->bind_param("si", $reg_no, $new_id);
+            $upd_reg->execute();
+            $upd_reg->close();
+        }
         // Rename admission form scan with actual student id
         if (!empty($photo_path)) {
             $ext2 = pathinfo($photo_path, PATHINFO_EXTENSION);
