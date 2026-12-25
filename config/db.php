@@ -30,7 +30,7 @@ function getDB() {
  */
 function runAutoMigrator($conn) {
     // Fast-path lock: run schema migrations once per version instead of on every HTTP request
-    $schema_version = '2026_12_24_v1';
+    $schema_version = '2026_12_25_v2';
     $lock_dir = __DIR__ . '/../logs';
     $lock_file = $lock_dir . '/.schema_lock_' . $schema_version;
     if (is_file($lock_file)) {
@@ -1377,6 +1377,37 @@ function runAutoMigrator($conn) {
                 $conn->query("ALTER TABLE fcm_tokens ADD COLUMN user_role VARCHAR(20) NOT NULL DEFAULT 'parent' AFTER teacher_id");
             }
         }
+
+        // Super Admin Shared Study Material (PDFs, ToolKits, Videos)
+        $conn->query("CREATE TABLE IF NOT EXISTS study_resources (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            resource_type ENUM('pdf', 'toolkit', 'video') NOT NULL DEFAULT 'pdf',
+            title VARCHAR(200) NOT NULL,
+            description TEXT NULL,
+            target_school VARCHAR(120) NULL,
+            target_group VARCHAR(60) NULL,
+            subject VARCHAR(100) NULL,
+            file_path VARCHAR(255) NULL,
+            external_url VARCHAR(500) NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_sr_type_active (resource_type, is_active)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        // Super Admin Marketing Kit (Images with Dynamic Poster Placement, Videos, Audio + Drive Links)
+        $conn->query("CREATE TABLE IF NOT EXISTS marketing_resources (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            resource_type ENUM('image', 'video', 'audio') NOT NULL DEFAULT 'image',
+            title VARCHAR(200) NOT NULL,
+            description TEXT NULL,
+            target_school VARCHAR(120) NULL,
+            file_path VARCHAR(255) NULL,
+            drive_link VARCHAR(500) NULL,
+            poster_config TEXT NULL,
+            is_active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            INDEX idx_mk_type_active (resource_type, is_active)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
         // Composite index for branch-scoped results queries
         $chkResIdx = $conn->query("SHOW INDEX FROM results WHERE Key_name = 'idx_results_tenant_exam_date'");

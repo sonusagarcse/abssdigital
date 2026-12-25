@@ -42,6 +42,9 @@ $show_hostel = function_exists('tenant_has_feature') ? tenant_has_feature('hoste
 // Active Branch Navigation Group Flags
 $is_students_active = in_array($current_page, ['students', 'admissions', 'parents', 'document_approvals']);
 $is_academics_active = in_array($current_page, ['attendance', 'assign_groups', 'weekly_progress', 'syllabus']);
+$is_study_active = in_array($current_page, ['study_pdfs', 'study_pyqs', 'study_toolkits', 'study_videos']);
+$is_mkt_active = in_array($current_page, ['marketing_images', 'marketing_videos', 'marketing_audios']);
+$is_exam_active = in_array($current_page, ['question_bank', 'online_exams', 'offline_exams', 'results']);
 $is_fees_active = in_array($current_page, ['fees', 'fee_passbook', 'student_dues', 'unpaid_deposits', 'fine_system', 'view_bill', 'receipt', 'expenses', 'student_addons']);
 $is_hostel_active = ($current_page === 'hostel');
 $is_staff_active = in_array($current_page, ['teachers', 'teacher_attendance', 'teacher_expenses', 'teacher_invoices', 'print_teacher_invoice', 'counselors']);
@@ -248,11 +251,33 @@ $is_reports_active = in_array($current_page, ['whatsapp', 'notices', 'tickets'])
             </ul>
         </li>
 
+        <!-- 3b. STUDY MATERIAL -->
+        <li class="nav-item has-submenu <?php echo $is_study_active ? 'open active-parent' : ''; ?>" id="menuStudyMaterial">
+            <div class="submenu-toggle" onclick="toggleCategory('menuStudyMaterial', event)">
+                <div class="toggle-content"><i class="fas fa-book-reader"></i><span>Study Material</span></div>
+                <div class="toggle-meta"><span class="count-pill">4</span><i class="fas fa-chevron-down submenu-arrow"></i></div>
+            </div>
+            <ul class="submenu-list">
+                <li><a href="<?php echo $admin_url; ?>study_pdfs" class="sub-link <?php echo $current_page == 'study_pdfs' ? 'active' : ''; ?>"><i class="fas fa-file-pdf"></i> PDF</a></li>
+                <li><a href="<?php echo $admin_url; ?>study_pyqs" class="sub-link <?php echo $current_page == 'study_pyqs' ? 'active' : ''; ?>"><i class="fas fa-file-lines"></i> PYQ</a></li>
+                <li><a href="<?php echo $admin_url; ?>study_toolkits" class="sub-link <?php echo $current_page == 'study_toolkits' ? 'active' : ''; ?>"><i class="fas fa-toolbox"></i> ToolKit</a></li>
+                <li><a href="<?php echo $admin_url; ?>study_videos" class="sub-link <?php echo $current_page == 'study_videos' ? 'active' : ''; ?>"><i class="fas fa-video"></i> Videos</a></li>
+            </ul>
+        </li>
+
+
         <!-- 4. EXAM & RESULTS -->
-        <li class="nav-item">
-            <a href="<?php echo $admin_url; ?>results" class="nav-link <?php echo $current_page == 'results' ? 'active' : ''; ?>">
-                <i class="fas fa-award"></i> Exam &amp; Results
-            </a>
+        <li class="nav-item has-submenu <?php echo $is_exam_active ? 'open active-parent' : ''; ?>" id="menuExamResults">
+            <div class="submenu-toggle" onclick="toggleCategory('menuExamResults', event)">
+                <div class="toggle-content"><i class="fas fa-award"></i><span>Exam &amp; Results</span></div>
+                <div class="toggle-meta"><span class="count-pill">4</span><i class="fas fa-chevron-down submenu-arrow"></i></div>
+            </div>
+            <ul class="submenu-list">
+                <li><a href="<?php echo $admin_url; ?>question_bank" class="sub-link <?php echo $current_page == 'question_bank' ? 'active' : ''; ?>"><i class="fas fa-database"></i> Question Bank</a></li>
+                <li><a href="<?php echo $admin_url; ?>online_exams" class="sub-link <?php echo $current_page == 'online_exams' ? 'active' : ''; ?>"><i class="fas fa-laptop-code"></i> Online Exam</a></li>
+                <li><a href="<?php echo $admin_url; ?>offline_exams" class="sub-link <?php echo $current_page == 'offline_exams' ? 'active' : ''; ?>"><i class="fas fa-file-pdf"></i> Offline Exam</a></li>
+                <li><a href="<?php echo $admin_url; ?>results" class="sub-link <?php echo $current_page == 'results' ? 'active' : ''; ?>"><i class="fas fa-chart-bar"></i> Results</a></li>
+            </ul>
         </li>
 
         <!-- 5. FEES -->
@@ -308,6 +333,19 @@ $is_reports_active = in_array($current_page, ['whatsapp', 'notices', 'tickets'])
             </ul>
         </li>
 
+        <!-- 3c. MARKETING KIT -->
+        <li class="nav-item has-submenu <?php echo $is_mkt_active ? 'open active-parent' : ''; ?>" id="menuMarketingKit">
+            <div class="submenu-toggle" onclick="toggleCategory('menuMarketingKit', event)">
+                <div class="toggle-content"><i class="fas fa-bullhorn"></i><span>Marketing Kit</span></div>
+                <div class="toggle-meta"><span class="count-pill">3</span><i class="fas fa-chevron-down submenu-arrow"></i></div>
+            </div>
+            <ul class="submenu-list">
+                <li><a href="<?php echo $admin_url; ?>marketing_images" class="sub-link <?php echo $current_page == 'marketing_images' ? 'active' : ''; ?>"><i class="fas fa-image"></i> Images</a></li>
+                <li><a href="<?php echo $admin_url; ?>marketing_videos" class="sub-link <?php echo $current_page == 'marketing_videos' ? 'active' : ''; ?>"><i class="fas fa-video"></i> Videos</a></li>
+                <li><a href="<?php echo $admin_url; ?>marketing_audios" class="sub-link <?php echo $current_page == 'marketing_audios' ? 'active' : ''; ?>"><i class="fas fa-headphones"></i> Audio</a></li>
+            </ul>
+        </li>
+
         <!-- 9. SETTINGS -->
         <li class="nav-item">
             <a href="<?php echo $admin_url; ?>settings" class="nav-link <?php echo $current_page == 'settings' ? 'active' : ''; ?>">
@@ -344,7 +382,12 @@ $is_reports_active = in_array($current_page, ['whatsapp', 'notices', 'tickets'])
             event.stopPropagation();
         }
         const item = document.getElementById(categoryId);
-        if (item) item.classList.toggle('open');
+        if (!item) return;
+        const willOpen = !item.classList.contains('open');
+        document.querySelectorAll('.nav-item.has-submenu.open').forEach(function(other) {
+            if (other !== item) other.classList.remove('open');
+        });
+        item.classList.toggle('open', willOpen);
     }
     function toggleTeacherMenu(e) {
         toggleCategory('menuStaff', e);
