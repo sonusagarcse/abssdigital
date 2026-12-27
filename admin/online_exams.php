@@ -283,7 +283,7 @@ if ($edit_exam_id > 0) {
 
 // Fetch bank subjects & raw counts map for live shuffled-pull helper
 $bank_rows = [];
-$br = $conn->query("SELECT target_group, subject, COUNT(*) AS cnt FROM question_bank WHERE tenant_id IS NULL OR tenant_id = $tid GROUP BY target_group, subject");
+$br = $conn->query("SELECT target_group, subject, COUNT(*) AS cnt FROM question_bank GROUP BY target_group, subject");
 if ($br) {
     while ($r = $br->fetch_assoc()) {
         $bank_rows[] = [

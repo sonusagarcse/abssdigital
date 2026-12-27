@@ -38,6 +38,20 @@ $stmt->close();
 
 $total_active = (int)($conn->query("SELECT COUNT(*) AS c FROM offline_exam_papers WHERE status = 'active'")->fetch_assoc()['c'] ?? 0);
 $groups = ['All', 'All Groups', 'Group A', 'Group B', 'Group C', 'Group D'];
+
+// Question Bank counts per Group & Subject (Global Pool) for Offline PDF Generator
+$qb_matrix = [];
+$qb_subjects = [];
+$qbr = $conn->query("SELECT target_group, subject, COUNT(*) AS cnt FROM question_bank GROUP BY target_group, subject ORDER BY subject ASC");
+if ($qbr) {
+    while ($row = $qbr->fetch_assoc()) {
+        $g = $row['target_group'];
+        $s = $row['subject'];
+        $qb_matrix[$g][$s] = (int)$row['cnt'];
+        if (!in_array($s, $qb_subjects, true)) $qb_subjects[] = $s;
+    }
+}
+sort($qb_subjects);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -159,6 +173,103 @@ $groups = ['All', 'All Groups', 'Group A', 'Group B', 'Group C', 'Group D'];
             <div style="font-size:1.6rem; font-weight:800; line-height:1;"><?php echo $total_active; ?></div>
             <div style="font-size:0.72rem; font-weight:600; opacity:0.85; margin-top:4px;">Active PDFs</div>
         </div>
+    </div>
+
+    <!-- Custom Offline Exam Paper Generator (A4 2-Column PDF from Question Bank) -->
+    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; padding:20px 22px; margin-bottom:22px; box-shadow:0 4px 16px rgba(15,23,42,0.04);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <div>
+                <h2 style="margin:0; font-size:1.12rem; font-weight:800; color:#0f172a;">
+                    <i class="fas fa-wand-magic-sparkles" style="color:#4f46e5;"></i> Generate Offline Exam PDF (A4 &bull; 2 Columns)
+                </h2>
+                <p style="margin:3px 0 0; font-size:0.82rem; color:#64748b;">
+                    Select Group, Subjects, and Subject-wise question counts from the Global Question Bank to print a 2-column A4 PDF with your School Name.
+                </p>
+            </div>
+        </div>
+
+        <?php if (empty($qb_subjects)): ?>
+            <div style="padding:16px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; color:#64748b; font-size:0.85rem;">
+                No questions in Question Bank yet. <a href="question_bank" style="color:#4f46e5; font-weight:700;">Add Questions</a> first.
+            </div>
+        <?php else: ?>
+            <form method="POST" action="print_offline_exam_pdf" target="_blank" data-no-lock="1">
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:14px;">
+                    <div>
+                        <label style="display:block; font-size:0.75rem; font-weight:800; color:#334155; margin-bottom:4px;">Exam Title *</label>
+                        <input type="text" name="exam_title" required value="Monthly Assessment Test" style="width:100%; padding:8px 11px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.85rem;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:0.75rem; font-weight:800; color:#334155; margin-bottom:4px;">1. Select Group *</label>
+                        <select name="target_group" id="oeGenGroup" onchange="refreshSubjectCounts()" style="width:100%; padding:8px 11px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.85rem;">
+                            <?php foreach (exam_valid_groups() as $vg): ?>
+                                <option value="<?php echo htmlspecialchars($vg); ?>"><?php echo htmlspecialchars($vg); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:0.75rem; font-weight:800; color:#334155; margin-bottom:4px;">Duration (Min)</label>
+                        <input type="number" name="duration_minutes" min="10" value="60" style="width:100%; padding:8px 11px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.85rem;">
+                    </div>
+                    <div>
+                        <label style="display:block; font-size:0.75rem; font-weight:800; color:#334155; margin-bottom:4px;">Exam Date</label>
+                        <input type="date" name="exam_date" value="<?php echo date('Y-m-d'); ?>" style="width:100%; padding:8px 11px; border:1px solid #cbd5e1; border-radius:10px; font-size:0.85rem;">
+                    </div>
+                </div>
+
+                <label style="display:block; font-size:0.75rem; font-weight:800; color:#334155; margin-bottom:8px;">
+                    2. Select Subjects &amp; No. of Questions (Subject-wise)
+                </label>
+                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px; margin-bottom:14px;">
+                    <?php foreach ($qb_subjects as $sub): ?>
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc;">
+                            <label style="display:flex; align-items:center; gap:7px; font-size:0.82rem; font-weight:700; color:#0f172a; cursor:pointer; flex:1; min-width:0;">
+                                <input type="checkbox" name="selected_subjects[]" value="<?php echo htmlspecialchars($sub); ?>" class="oe-sub-chk">
+                                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><?php echo htmlspecialchars($sub); ?></span>
+                            </label>
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <span class="oe-avail-badge" data-subject="<?php echo htmlspecialchars($sub); ?>" style="font-size:0.7rem; font-weight:700; color:#4f46e5; background:#eef2ff; padding:2px 7px; border-radius:999px;">0 avail</span>
+                                <input type="number" name="subject_counts[<?php echo htmlspecialchars($sub); ?>]" class="oe-sub-count" data-subject="<?php echo htmlspecialchars($sub); ?>" min="0" max="200" value="0" style="width:58px; padding:4px 6px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.82rem; font-weight:700; text-align:center;">
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <label style="display:flex; align-items:center; gap:7px; font-size:0.83rem; font-weight:700; color:#334155; cursor:pointer;">
+                        <input type="checkbox" name="include_answer_key" value="1" checked> Include Answer Key Page at End
+                    </label>
+                    <button type="submit" class="oe-btn oe-btn-primary" style="padding:10px 20px; font-size:0.88rem;">
+                        <i class="fas fa-file-pdf"></i> Generate A4 2-Column PDF
+                    </button>
+                </div>
+            </form>
+            <script>
+                var OE_QB_MATRIX = <?php echo json_encode($qb_matrix); ?>;
+                function refreshSubjectCounts() {
+                    var grp = document.getElementById('oeGenGroup').value;
+                    document.querySelectorAll('.oe-avail-badge').forEach(function(el) {
+                        var sub = el.getAttribute('data-subject');
+                        var total = 0;
+                        if (grp === 'All Groups') {
+                            Object.keys(OE_QB_MATRIX).forEach(function(gKey) {
+                                total += (OE_QB_MATRIX[gKey] && OE_QB_MATRIX[gKey][sub]) ? OE_QB_MATRIX[gKey][sub] : 0;
+                            });
+                        } else {
+                            total += (OE_QB_MATRIX[grp] && OE_QB_MATRIX[grp][sub]) ? OE_QB_MATRIX[grp][sub] : 0;
+                            total += (OE_QB_MATRIX['All Groups'] && OE_QB_MATRIX['All Groups'][sub]) ? OE_QB_MATRIX['All Groups'][sub] : 0;
+                        }
+                        el.textContent = total + ' avail';
+                        var inp = document.querySelector('.oe-sub-count[data-subject="' + CSS.escape(sub) + '"]');
+                        if (inp) {
+                            inp.max = total > 0 ? total : 0;
+                            inp.value = total;
+                        }
+                    });
+                }
+                document.addEventListener('DOMContentLoaded', refreshSubjectCounts);
+            </script>
+        <?php endif; ?>
     </div>
 
     <div class="oe-filter-bar">

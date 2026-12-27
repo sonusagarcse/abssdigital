@@ -142,9 +142,9 @@ function pull_shuffled_questions_from_bank(
         return 0;
     }
 
-    $where = ["(tenant_id IS NULL OR tenant_id = ?)"];
-    $params = [$tenantId];
-    $types = 'i';
+    $where = ["1=1"];
+    $params = [];
+    $types = '';
 
     if ($targetGroup !== 'All Groups') {
         $where[] = "(target_group = ? OR target_group = 'All Groups')";

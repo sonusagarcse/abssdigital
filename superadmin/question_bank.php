@@ -30,19 +30,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_global_q'])) {
             $err = 'Question text and all 4 options (A, B, C, D) are required.';
         } else {
             if ($qid > 0) {
-                $st = $conn->prepare("UPDATE question_bank SET target_group=?, subject=?, question_text=?, option_a=?, option_b=?, option_c=?, option_d=?, correct_option=?, marks=? WHERE id=? AND tenant_id IS NULL");
+                $st = $conn->prepare("UPDATE question_bank SET target_group=?, subject=?, question_text=?, option_a=?, option_b=?, option_c=?, option_d=?, correct_option=?, marks=? WHERE id=?");
                 $st->bind_param('ssssssssdi', $target_group, $subject, $qtext, $oa, $ob, $oc, $od, $correct, $marks, $qid);
                 $st->execute();
                 $st->close();
-                $msg = 'Global question updated!';
+                $msg = 'Question updated in Central Pool!';
             } else {
                 $sa_id = (int)($_SESSION['super_admin_id'] ?? 0);
-                $role = 'superadmin';
-                $st = $conn->prepare("INSERT INTO question_bank (tenant_id, target_group, subject, question_text, option_a, option_b, option_c, option_d, correct_option, marks, created_by_role, created_by) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-                $st->bind_param('ssssssssdsi', $target_group, $subject, $qtext, $oa, $ob, $oc, $od, $correct, $marks, $role, $sa_id);
-                $st->execute();
+
+                // Multi-Group
+                $sel_groups = array_values(array_unique(array_filter(
+                    (array)($_POST['target_groups'] ?? []),
+                    static fn($g) => in_array($g, exam_valid_groups(), true)
+                )));
+                if (empty($sel_groups)) {
+                    $sel_groups = [$target_group];
+                }
+
+                // Multi-Subject (+ optional custom)
+                $sel_subjects = array_values(array_unique(array_filter(array_map('trim', (array)($_POST['subjects'] ?? [])))));
+                if ($subject_custom !== '') {
+                    foreach (explode(',', $subject_custom) as $cs) {
+                        $cs = trim($cs);
+                        if ($cs !== '' && !in_array($cs, $sel_subjects, true)) {
+                            $sel_subjects[] = $cs;
+                        }
+                    }
+                }
+                if (empty($sel_subjects)) {
+                    $sel_subjects = [$subject];
+                }
+
+                $st = $conn->prepare("INSERT INTO question_bank (tenant_id, target_group, subject, question_text, option_a, option_b, option_c, option_d, correct_option, marks, created_by_role, created_by) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'superadmin', ?)");
+                $inserted = 0;
+
+                foreach ($sel_groups as $grp) {
+                    foreach ($sel_subjects as $sub_val) {
+                        $st->bind_param('ssssssssdi', $grp, $sub_val, $qtext, $oa, $ob, $oc, $od, $correct, $marks, $sa_id);
+                        if ($st->execute()) $inserted++;
+                    }
+                }
                 $st->close();
-                $msg = "Global question added for all branches ({$target_group} • {$subject})!";
+                $msg = "Added {$inserted} global question entr" . ($inserted === 1 ? 'y' : 'ies') . " to the Central Pool!";
             }
         }
     }
@@ -50,17 +79,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_global_q'])) {
 
 if (isset($_GET['delete'], $_GET['token']) && validate_csrf_token($_GET['token'])) {
     $del_id = (int)$_GET['delete'];
-    $ds = $conn->prepare("DELETE FROM question_bank WHERE id = ? AND tenant_id IS NULL");
+    $ds = $conn->prepare("DELETE FROM question_bank WHERE id = ?");
     $ds->bind_param('i', $del_id);
     $ds->execute();
     $ds->close();
-    $msg = 'Global question deleted.';
+    $msg = 'Question deleted from Central Pool.';
 }
 
 $edit_q = null;
 if (isset($_GET['edit'])) {
     $eid = (int)$_GET['edit'];
-    $eq = $conn->prepare("SELECT * FROM question_bank WHERE id = ? AND tenant_id IS NULL LIMIT 1");
+    $eq = $conn->prepare("SELECT * FROM question_bank WHERE id = ? LIMIT 1");
     $eq->bind_param('i', $eid);
     $eq->execute();
     $edit_q = $eq->get_result()->fetch_assoc();
@@ -69,30 +98,47 @@ if (isset($_GET['edit'])) {
 
 $f_group = trim($_GET['group'] ?? '');
 $f_subject = trim($_GET['subject'] ?? '');
+$f_source = trim($_GET['source'] ?? 'all');
 $search = trim($_GET['q'] ?? '');
 
-$where = ["tenant_id IS NULL"];
+$where = ["1=1"];
 $params = [];
 $types = '';
 if ($f_group !== '' && in_array($f_group, exam_valid_groups(), true)) {
-    $where[] = "target_group = ?";
+    $where[] = "qb.target_group = ?";
     $params[] = $f_group;
     $types .= 's';
 }
 if ($f_subject !== '') {
-    $where[] = "LOWER(subject) = LOWER(?)";
+    $where[] = "LOWER(qb.subject) = LOWER(?)";
     $params[] = $f_subject;
     $types .= 's';
 }
+if ($f_source === 'superadmin') {
+    $where[] = "qb.tenant_id IS NULL";
+} elseif ($f_source === 'branch') {
+    $where[] = "qb.tenant_id IS NOT NULL";
+} elseif (strpos($f_source, 'tenant_') === 0) {
+    $f_tid = (int)substr($f_source, 7);
+    if ($f_tid > 0) {
+        $where[] = "qb.tenant_id = ?";
+        $params[] = $f_tid;
+        $types .= 'i';
+    }
+}
 if ($search !== '') {
     $like = '%' . $search . '%';
-    $where[] = "(question_text LIKE ? OR subject LIKE ?)";
+    $where[] = "(qb.question_text LIKE ? OR qb.subject LIKE ?)";
     $params[] = $like;
     $params[] = $like;
     $types .= 'ss';
 }
 
-$sql = "SELECT * FROM question_bank WHERE " . implode(' AND ', $where) . " ORDER BY id DESC LIMIT 200";
+$sql = "SELECT qb.*, st.school_code AS branch_code, st.school_name AS branch_school_name, st.branch_name AS branch_sub_name
+        FROM question_bank qb
+        LEFT JOIN saas_tenants st ON st.id = qb.tenant_id
+        WHERE " . implode(' AND ', $where) . "
+        ORDER BY qb.id DESC LIMIT 200";
 $st = $conn->prepare($sql);
 if (!empty($params)) {
     $st->bind_param($types, ...$params);
@@ -101,13 +147,19 @@ $st->execute();
 $questions = $st->get_result()->fetch_all(MYSQLI_ASSOC);
 $st->close();
 
-$sub_res = $conn->query("SELECT DISTINCT subject FROM question_bank WHERE tenant_id IS NULL ORDER BY subject ASC");
+$branch_list = [];
+$bl_res = @$conn->query("SELECT id, school_code, school_name, branch_name FROM saas_tenants ORDER BY school_name ASC, branch_name ASC");
+if ($bl_res) {
+    $branch_list = $bl_res->fetch_all(MYSQLI_ASSOC);
+}
+
+$sub_res = $conn->query("SELECT DISTINCT subject FROM question_bank ORDER BY subject ASC");
 $existing_subjects = [];
 while ($sr = $sub_res->fetch_assoc()) {
     $existing_subjects[] = $sr['subject'];
 }
 $all_subjects = array_values(array_unique(array_merge(exam_default_subjects(), $existing_subjects)));
-$total_global = (int)($conn->query("SELECT COUNT(*) AS c FROM question_bank WHERE tenant_id IS NULL")->fetch_assoc()['c'] ?? 0);
+$total_global = (int)($conn->query("SELECT COUNT(*) AS c FROM question_bank")->fetch_assoc()['c'] ?? 0);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -131,6 +183,9 @@ $total_global = (int)($conn->query("SELECT COUNT(*) AS c FROM question_bank WHER
         .qb-item { border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; margin-bottom: 10px; background: #f8fafc; }
         .qb-opt { font-size: 0.8rem; padding: 5px 9px; border-radius: 8px; background: #fff; border: 1px solid #e2e8f0; }
         .qb-opt.correct { background: #dcfce7; border-color: #86efac; color: #166534; font-weight: 700; }
+        .qb-multi-box { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; margin-bottom: 10px; max-height: 125px; overflow-y: auto; }
+        .qb-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; font-weight: 700; color: #334155; background: #fff; border: 1px solid #cbd5e1; padding: 4px 9px; border-radius: 8px; cursor: pointer; }
+        .qb-chip input { margin: 0; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -138,10 +193,10 @@ $total_global = (int)($conn->query("SELECT COUNT(*) AS c FROM question_bank WHER
 <main class="sa-main">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
         <div>
-            <h1 style="margin:0; font-size:1.5rem; font-weight:800; color:#0f172a;"><i class="fas fa-database" style="color:#7c3aed;"></i> Generalized Question Bank (All Branches)</h1>
-            <p style="margin:4px 0 0; color:#64748b; font-size:0.86rem;">Questions created here are automatically available to every Branch when building Online MCQ Exams.</p>
+            <h1 style="margin:0; font-size:1.5rem; font-weight:800; color:#0f172a;"><i class="fas fa-database" style="color:#7c3aed;"></i> Central Global Question Bank</h1>
+            <p style="margin:4px 0 0; color:#64748b; font-size:0.86rem;">Central question pool combining Super Admin &amp; all Branch contributions — shared across every branch.</p>
         </div>
-        <span style="background:#eef2ff; color:#4338ca; padding:6px 14px; border-radius:999px; font-size:0.78rem; font-weight:700;"><?php echo $total_global; ?> Global Questions</span>
+        <span style="background:#eef2ff; color:#4338ca; padding:6px 14px; border-radius:999px; font-size:0.78rem; font-weight:700;"><?php echo $total_global; ?> Total Pool Questions</span>
     </div>
 
     <?php if ($msg !== ''): ?><div class="sa-alert sa-alert-ok"><i class="fas fa-check-circle"></i> <?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
@@ -155,31 +210,54 @@ $total_global = (int)($conn->query("SELECT COUNT(*) AS c FROM question_bank WHER
                 <input type="hidden" name="save_global_q" value="1">
                 <input type="hidden" name="question_id" value="<?php echo (int)($edit_q['id'] ?? 0); ?>">
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-                    <div>
-                        <label class="sa-label">Group *</label>
-                        <select name="target_group" class="sa-input">
-                            <?php foreach (exam_valid_groups() as $g): ?>
-                                <option value="<?php echo $g; ?>" <?php echo ($edit_q['target_group'] ?? 'All Groups') === $g ? 'selected' : ''; ?>><?php echo $g; ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                <?php if ($edit_q): ?>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                        <div>
+                            <label class="sa-label">Group *</label>
+                            <select name="target_group" class="sa-input">
+                                <?php foreach (exam_valid_groups() as $g): ?>
+                                    <option value="<?php echo $g; ?>" <?php echo ($edit_q['target_group'] ?? 'All Groups') === $g ? 'selected' : ''; ?>><?php echo $g; ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="sa-label">Subject *</label>
+                            <select name="subject_select" id="saSubjectSelect" class="sa-input" onchange="document.getElementById('saCustomSub').style.display=this.value==='__custom__'?'block':'none';">
+                                <?php
+                                $cur_sub = $edit_q['subject'] ?? 'Mathematics';
+                                $in_list = in_array($cur_sub, $all_subjects, true);
+                                foreach ($all_subjects as $sub): ?>
+                                    <option value="<?php echo htmlspecialchars($sub); ?>" <?php echo $cur_sub === $sub ? 'selected' : ''; ?>><?php echo htmlspecialchars($sub); ?></option>
+                                <?php endforeach; ?>
+                                <option value="__custom__" <?php echo !$in_list ? 'selected' : ''; ?>>+ Other / Custom</option>
+                            </select>
+                        </div>
                     </div>
-                    <div>
-                        <label class="sa-label">Subject *</label>
-                        <select name="subject_select" id="saSubjectSelect" class="sa-input" onchange="document.getElementById('saCustomSub').style.display=this.value==='__custom__'?'block':'none';">
-                            <?php
-                            $cur_sub = $edit_q['subject'] ?? 'Mathematics';
-                            $in_list = in_array($cur_sub, $all_subjects, true);
-                            foreach ($all_subjects as $sub): ?>
-                                <option value="<?php echo htmlspecialchars($sub); ?>" <?php echo $cur_sub === $sub ? 'selected' : ''; ?>><?php echo htmlspecialchars($sub); ?></option>
-                            <?php endforeach; ?>
-                            <option value="__custom__" <?php echo !$in_list ? 'selected' : ''; ?>>+ Other / Custom</option>
-                        </select>
+                    <div id="saCustomSub" style="display:<?php echo !$in_list ? 'block' : 'none'; ?>;">
+                        <input type="text" name="subject_custom" class="sa-input" placeholder="Enter custom subject..." value="<?php echo !$in_list ? htmlspecialchars($cur_sub) : ''; ?>">
                     </div>
-                </div>
-                <div id="saCustomSub" style="display:<?php echo !$in_list ? 'block' : 'none'; ?>;">
-                    <input type="text" name="subject_custom" class="sa-input" placeholder="Enter custom subject..." value="<?php echo !$in_list ? htmlspecialchars($cur_sub) : ''; ?>">
-                </div>
+                <?php else: ?>
+                    <label class="sa-label">1. Select Group(s) * <span style="color:#64748b;font-weight:500;">(Multi-select)</span></label>
+                    <div class="qb-multi-box">
+                        <?php foreach (exam_valid_groups() as $idx => $g): ?>
+                            <label class="qb-chip">
+                                <input type="checkbox" name="target_groups[]" value="<?php echo $g; ?>" <?php echo $g === 'All Groups' ? 'checked' : ''; ?>>
+                                <?php echo $g; ?>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <label class="sa-label">2. Select Subject(s) * <span style="color:#64748b;font-weight:500;">(Multi-select)</span></label>
+                    <div class="qb-multi-box">
+                        <?php foreach ($all_subjects as $sub): ?>
+                            <label class="qb-chip">
+                                <input type="checkbox" name="subjects[]" value="<?php echo htmlspecialchars($sub); ?>" <?php echo $sub === 'Mathematics' ? 'checked' : ''; ?>>
+                                <?php echo htmlspecialchars($sub); ?>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                    <input type="text" name="subject_custom" class="sa-input" placeholder="+ Extra custom subject(s), comma-separated (optional)">
+                <?php endif; ?>
 
                 <label class="sa-label">Question Text *</label>
                 <textarea name="question_text" rows="3" class="sa-input" required><?php echo htmlspecialchars($edit_q['question_text'] ?? ''); ?></textarea>
@@ -231,19 +309,40 @@ $total_global = (int)($conn->query("SELECT COUNT(*) AS c FROM question_bank WHER
                         <option value="<?php echo htmlspecialchars($sub); ?>" <?php echo $f_subject === $sub ? 'selected' : ''; ?>><?php echo htmlspecialchars($sub); ?></option>
                     <?php endforeach; ?>
                 </select>
+                <select name="source" class="sa-input" style="width:auto; margin:0; max-width:220px;">
+                    <option value="all" <?php echo $f_source === 'all' ? 'selected' : ''; ?>>All Branches &amp; Global</option>
+                    <option value="superadmin" <?php echo $f_source === 'superadmin' ? 'selected' : ''; ?>>Super Admin (Global)</option>
+                    <option value="branch" <?php echo $f_source === 'branch' ? 'selected' : ''; ?>>All Branch Questions</option>
+                    <?php foreach ($branch_list as $bl):
+                        $opt_val = 'tenant_' . (int)$bl['id'];
+                        $opt_lbl = (!empty($bl['school_code']) ? $bl['school_code'] . ' • ' : '') . $bl['school_name'] . (!empty($bl['branch_name']) ? ' (' . $bl['branch_name'] . ')' : '');
+                    ?>
+                        <option value="<?php echo $opt_val; ?>" <?php echo $f_source === $opt_val ? 'selected' : ''; ?>><?php echo htmlspecialchars($opt_lbl); ?></option>
+                    <?php endforeach; ?>
+                </select>
                 <input type="text" name="q" value="<?php echo htmlspecialchars($search); ?>" placeholder="Search..." class="sa-input" style="flex:1; min-width:140px; margin:0;">
                 <button type="submit" class="sa-btn sa-btn-primary sa-btn-sm">Filter</button>
             </form>
 
             <?php if (empty($questions)): ?>
                 <div style="text-align:center; padding:36px; color:#94a3b8; border:1.5px dashed #cbd5e1; border-radius:12px;">No global questions yet.</div>
-            <?php else: foreach ($questions as $q): ?>
+            <?php else: foreach ($questions as $q):
+                $is_sa = $q['tenant_id'] === null;
+                if ($is_sa) {
+                    $src_label = 'Super Admin (Global)';
+                } else {
+                    $code_pfx = !empty($q['branch_code']) ? $q['branch_code'] . ' • ' : '';
+                    $sch_part = trim((string)($q['branch_school_name'] ?: ('Branch #' . (int)$q['tenant_id'])));
+                    $br_part  = !empty($q['branch_sub_name']) ? ' (' . $q['branch_sub_name'] . ')' : '';
+                    $src_label = $code_pfx . $sch_part . $br_part;
+                }
+            ?>
                 <div class="qb-item">
                     <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                             <span style="background:#eef2ff;color:#4338ca;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;"><?php echo htmlspecialchars($q['target_group']); ?></span>
                             <span style="background:#ecfeff;color:#0e7490;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;"><?php echo htmlspecialchars($q['subject']); ?></span>
-                            <span style="background:#fef3c7;color:#92400e;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;">All Branches</span>
+                            <span style="background:<?php echo $is_sa ? '#fef3c7;color:#92400e' : '#dcfce7;color:#166534'; ?>;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;"><?php echo htmlspecialchars($src_label); ?></span>
                         </div>
                         <span style="background:#f1f5f9;color:#334155;padding:3px 9px;border-radius:999px;font-size:0.72rem;font-weight:700;"><?php echo rtrim(rtrim(number_format((float)$q['marks'], 2), '0'), '.'); ?>m</span>
                     </div>

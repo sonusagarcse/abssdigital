@@ -39,20 +39,22 @@ function mk_branch_youtube_id(string $url): ?string {
     return null;
 }
 
-// Fetch Logged-in Branch's Dynamic School Name, Email & Mobile
+// Fetch Logged-in Branch's Dynamic School Name, Address, Email & Mobile
 $branch_school_name = 'ABSS School';
+$branch_address     = '';
 $branch_email       = '';
 $branch_mobile      = '';
 $tid = (int)($current_tid ?? ($_SESSION['tenant_id'] ?? 1));
 if ($tid > 0) {
-    $tq = $conn->prepare("SELECT school_name, school_email, email, phone, principal_mobile FROM saas_tenants WHERE id = ? LIMIT 1");
+    $tq = $conn->prepare("SELECT school_name, address, school_email, email, phone, principal_mobile FROM saas_tenants WHERE id = ? LIMIT 1");
     if ($tq) {
         $tq->bind_param("i", $tid);
         $tq->execute();
         if ($tr = $tq->get_result()->fetch_assoc()) {
             if (!empty($tr['school_name'])) $branch_school_name = trim((string)$tr['school_name']);
-            $branch_email  = trim((string)($tr['school_email'] ?: $tr['email'] ?: ''));
-            $branch_mobile = trim((string)($tr['phone'] ?: $tr['principal_mobile'] ?: ''));
+            $branch_address = trim((string)($tr['address'] ?? ''));
+            $branch_email   = trim((string)($tr['school_email'] ?: $tr['email'] ?: ''));
+            $branch_mobile  = trim((string)($tr['phone'] ?: $tr['principal_mobile'] ?: ''));
         }
         $tq->close();
     }
@@ -118,10 +120,11 @@ if ($chk && $chk->num_rows > 0) {
 }
 
 $default_cfg = [
-    'show_name' => 1, 'show_email' => 1, 'show_mobile' => 1,
-    'name_x' => 50, 'name_y' => 80, 'name_w' => 84,
-    'email_x' => 28, 'email_y' => 91, 'email_w' => 44,
-    'mobile_x' => 76, 'mobile_y' => 91, 'mobile_w' => 36,
+    'show_name' => 1, 'show_address' => 1, 'show_email' => 1, 'show_mobile' => 1,
+    'name_x' => 50, 'name_y' => 76, 'name_w' => 84,
+    'address_x' => 50, 'address_y' => 84, 'address_w' => 84,
+    'email_x' => 28, 'email_y' => 92, 'email_w' => 44,
+    'mobile_x' => 76, 'mobile_y' => 92, 'mobile_w' => 36,
     'font_size' => 18, 'font_family' => 'Plus Jakarta Sans', 'font_weight' => '800', 'text_transform' => 'none', 'letter_spacing' => 0, 'border_radius' => 6, 'text_shadow' => 0, 'text_color' => '#ffffff', 'bg_color' => '#0f172a', 'use_bg' => 1,
 ];
 ?>
@@ -180,10 +183,13 @@ $default_cfg = [
             position: relative; display: inline-block; max-width: 100%; max-height: 100%; cursor: zoom-in;
         }
         .mk-poster-stage-sm img { max-width: 100%; max-height: 165px; display: block; }
+        .mk-footer-bar {
+            position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1; box-sizing: border-box;
+        }
         .mk-dyn-tag {
             position: absolute; transform: translate(-50%, -50%);
             padding: 2px 6px; border-radius: 4px; font-weight: 800; white-space: nowrap;
-            pointer-events: none; line-height: 1.2;
+            pointer-events: none; line-height: 1.2; z-index: 2;
         }
         .mk-preview-img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .mk-play-overlay {
@@ -312,8 +318,12 @@ $default_cfg = [
                                 <?php if ($mk_type === 'image' && $file_url !== ''): ?>
                                     <div class="mk-poster-stage-sm" data-cfg='<?php echo htmlspecialchars(json_encode($cfg), ENT_QUOTES, "UTF-8"); ?>' onclick='openMkPoster(<?php echo json_encode($file_url); ?>, <?php echo json_encode($cfg); ?>, <?php echo json_encode($item["title"]); ?>)'>
                                         <img src="<?php echo htmlspecialchars($file_url); ?>" alt="<?php echo htmlspecialchars($item['title']); ?>" loading="lazy" onload="fitStageTags(this.parentElement)">
+                                        <div class="mk-footer-bar"></div>
                                         <?php if (!empty($cfg['show_name']) && $branch_school_name !== ''): ?>
                                             <span class="mk-dyn-tag" data-role="name"><?php echo htmlspecialchars($branch_school_name); ?></span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($cfg['show_address']) && $branch_address !== ''): ?>
+                                            <span class="mk-dyn-tag" data-role="address"><?php echo htmlspecialchars($branch_address); ?></span>
                                         <?php endif; ?>
                                         <?php if (!empty($cfg['show_email']) && $branch_email !== ''): ?>
                                             <span class="mk-dyn-tag" data-role="email"><?php echo htmlspecialchars($branch_email); ?></span>
@@ -405,7 +415,9 @@ $default_cfg = [
             <div class="mk-modal-body">
                 <div id="mkPosterModalStage" class="mk-poster-stage-lg" style="display:none;">
                     <img id="mkModalImg" src="" alt="Poster">
+                    <div class="mk-footer-bar"></div>
                     <span id="mkLgName" class="mk-dyn-tag"></span>
+                    <span id="mkLgAddress" class="mk-dyn-tag"></span>
                     <span id="mkLgEmail" class="mk-dyn-tag"></span>
                     <span id="mkLgMobile" class="mk-dyn-tag"></span>
                 </div>
@@ -420,6 +432,7 @@ $default_cfg = [
     <script>
         var BRANCH_INFO = {
             name: <?php echo json_encode($branch_school_name); ?>,
+            address: <?php echo json_encode($branch_address); ?>,
             email: <?php echo json_encode($branch_email); ?>,
             mobile: <?php echo json_encode($branch_mobile); ?>
         };
@@ -456,6 +469,13 @@ $default_cfg = [
             return fs;
         }
 
+        function mkHexToRgba(hex, opPct) {
+            var h = (hex || '#0f172a').replace('#', '');
+            if (h.length !== 6) return 'rgba(15,23,42,0.88)';
+            var r = parseInt(h.substr(0,2), 16), g = parseInt(h.substr(2,2), 16), b = parseInt(h.substr(4,2), 16);
+            return 'rgba(' + r + ',' + g + ',' + b + ',' + (Math.max(15, Math.min(100, opPct !== undefined ? opPct : 88)) / 100) + ')';
+        }
+
         function fitStageTags(stageEl) {
             if (!stageEl) return;
             var raw = stageEl.getAttribute('data-cfg');
@@ -465,16 +485,33 @@ $default_cfg = [
             var stageW = stageEl.clientWidth;
             if (!stageW) return;
 
+            var fBar = stageEl.querySelector('.mk-footer-bar');
+            if (fBar) {
+                if (cfg.footer_bar) {
+                    var ht = Math.max(10, Math.min(42, parseFloat(cfg.footer_bar_height || 22)));
+                    var linePx = Math.max(2, Math.round(3.5 * (stageW / 420)));
+                    fBar.style.display = 'block';
+                    fBar.style.height = ht + '%';
+                    fBar.style.background = mkHexToRgba(cfg.footer_bar_color || '#0f172a', cfg.footer_bar_opacity !== undefined ? cfg.footer_bar_opacity : 94);
+                    fBar.style.borderTop = linePx + 'px solid ' + (cfg.footer_accent_color || '#facc15');
+                } else {
+                    fBar.style.display = 'none';
+                }
+            }
+
             var baseFs = cfg.font_size || 18;
             var fontFam = cfg.font_family || 'Plus Jakarta Sans';
             var fontWt  = cfg.font_weight || '800';
             var txtTf   = cfg.text_transform || 'none';
             var lSpacePx = (cfg.letter_spacing || 0) * (stageW / 420);
+            var stW      = parseFloat(cfg.stroke_width || 0);
+            var stCol    = cfg.stroke_color || '#000000';
 
             var map = {
-                name:   { show: cfg.show_name,   text: BRANCH_INFO.name,   x: cfg.name_x,   y: cfg.name_y,   w: cfg.name_w || 84,   ratio: 1.0 },
-                email:  { show: cfg.show_email,  text: BRANCH_INFO.email,  x: cfg.email_x,  y: cfg.email_y,  w: cfg.email_w || 44,  ratio: 0.82 },
-                mobile: { show: cfg.show_mobile, text: BRANCH_INFO.mobile, x: cfg.mobile_x, y: cfg.mobile_y, w: cfg.mobile_w || 36, ratio: 0.82 }
+                name:    { show: cfg.show_name,    text: BRANCH_INFO.name,    x: cfg.name_x,    y: cfg.name_y,    w: cfg.name_w || 84,    fs: cfg.name_fs || baseFs,             col: cfg.name_color || cfg.text_color,    align: cfg.name_align || 'center' },
+                address: { show: cfg.show_address, text: BRANCH_INFO.address, x: cfg.address_x, y: cfg.address_y, w: cfg.address_w || 84, fs: cfg.address_fs || (baseFs * 0.78), col: cfg.address_color || cfg.text_color, align: cfg.address_align || 'center' },
+                email:   { show: cfg.show_email,   text: BRANCH_INFO.email,   x: cfg.email_x,   y: cfg.email_y,   w: cfg.email_w || 44,   fs: cfg.email_fs || (baseFs * 0.82),   col: cfg.email_color || cfg.text_color,   align: cfg.email_align || 'center' },
+                mobile:  { show: cfg.show_mobile,  text: BRANCH_INFO.mobile,  x: cfg.mobile_x,  y: cfg.mobile_y,  w: cfg.mobile_w || 36,  fs: cfg.mobile_fs || (baseFs * 0.82),  col: cfg.mobile_color || cfg.text_color,  align: cfg.mobile_align || 'center' }
             };
 
             stageEl.querySelectorAll('.mk-dyn-tag').forEach(function(el) {
@@ -482,8 +519,8 @@ $default_cfg = [
                 var m = map[role];
                 if (!m || !m.show || !m.text) { el.style.display = 'none'; return; }
 
-                var boxW = (Math.max(15, Math.min(96, m.w)) / 100) * stageW;
-                var targetFs = Math.max(5, baseFs * m.ratio * (stageW / 420));
+                var boxW = (Math.max(10, Math.min(98, m.w)) / 100) * stageW;
+                var targetFs = Math.max(4.5, m.fs * (stageW / 420));
                 var fittedFs = fitMkFont(m.text, fontFam, fontWt, txtTf, lSpacePx, targetFs, boxW);
 
                 el.style.display = 'block';
@@ -493,15 +530,16 @@ $default_cfg = [
                 el.style.width = boxW + 'px';
                 el.style.maxWidth = boxW + 'px';
                 el.style.overflow = 'hidden';
-                el.style.textAlign = 'center';
+                el.style.textAlign = m.align || 'center';
                 el.style.boxSizing = 'border-box';
                 el.style.fontFamily = '"' + fontFam + '", sans-serif';
                 el.style.fontWeight = fontWt;
                 el.style.textTransform = txtTf;
                 el.style.letterSpacing = lSpacePx + 'px';
-                el.style.color = cfg.text_color || '#ffffff';
-                el.style.background = cfg.use_bg ? (cfg.bg_color || '#0f172a') : 'transparent';
+                el.style.color = m.col || '#ffffff';
+                el.style.background = cfg.use_bg ? mkHexToRgba(cfg.bg_color, cfg.bg_opacity) : 'transparent';
                 el.style.textShadow = cfg.text_shadow ? '0 2px 6px rgba(0,0,0,0.65)' : 'none';
+                el.style.webkitTextStroke = stW > 0 ? ((stW * (stageW / 420)) + 'px ' + stCol) : '';
                 el.style.padding = '0.25em 0.55em';
                 el.style.borderRadius = ((cfg.border_radius !== undefined ? cfg.border_radius : 6) * (stageW / 420)) + 'px';
                 el.style.fontSize = fittedFs + 'px';
@@ -518,6 +556,7 @@ $default_cfg = [
             var modalImg = document.getElementById('mkModalImg');
             stage.setAttribute('data-cfg', JSON.stringify(cfg));
             document.getElementById('mkLgName').setAttribute('data-role', 'name');
+            document.getElementById('mkLgAddress').setAttribute('data-role', 'address');
             document.getElementById('mkLgEmail').setAttribute('data-role', 'email');
             document.getElementById('mkLgMobile').setAttribute('data-role', 'mobile');
 
@@ -591,6 +630,17 @@ $default_cfg = [
                 var ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
+                if (cfg.footer_bar) {
+                    var htPct = Math.max(10, Math.min(42, parseFloat(cfg.footer_bar_height || 22)));
+                    var barH = (htPct / 100) * canvas.height;
+                    var barY = canvas.height - barH;
+                    ctx.fillStyle = mkHexToRgba(cfg.footer_bar_color || '#0f172a', cfg.footer_bar_opacity !== undefined ? cfg.footer_bar_opacity : 94);
+                    ctx.fillRect(0, barY, canvas.width, barH);
+                    var lineH = Math.max(3, Math.round(3.5 * (canvas.width / 420)));
+                    ctx.fillStyle = cfg.footer_accent_color || '#facc15';
+                    ctx.fillRect(0, barY, canvas.width, lineH);
+                }
+
                 var baseFs = Math.max(12, (cfg.font_size || 18) * (canvas.width / 420));
                 var fontFam = cfg.font_family || 'Plus Jakarta Sans';
                 var fontWt  = cfg.font_weight || '800';
@@ -603,34 +653,33 @@ $default_cfg = [
                     return txt;
                 }
 
-                function drawBadge(show, rawText, xPct, yPct, wPct, fs) {
+                function drawBadge(show, rawText, xPct, yPct, wPct, fieldFs, fieldCol, fieldAlign) {
                     if (!show || !rawText) return;
+                    var fs = Math.max(10, fieldFs * (canvas.width / 420));
                     var text = formatPosterText(rawText);
-                    var maxBoxW = (Math.max(15, Math.min(96, wPct || 50)) / 100) * canvas.width;
+                    var maxBoxW = (Math.max(10, Math.min(98, wPct || 50)) / 100) * canvas.width;
                     ctx.font = fontWt + ' ' + fs + 'px "' + fontFam + '", sans-serif';
                     var measuredW = ctx.measureText(text).width;
-                    var padX = fs * 0.65;
+                    var padX = fs * 0.55;
                     if ((measuredW + padX * 2) > maxBoxW && measuredW > 0) {
-                        var scaleDown = Math.max(0.3, (maxBoxW / (measuredW + padX * 2)));
+                        var scaleDown = Math.max(0.28, (maxBoxW / (measuredW + padX * 2)));
                         fs = Math.max(10, Math.floor(fs * scaleDown));
                         ctx.font = fontWt + ' ' + fs + 'px "' + fontFam + '", sans-serif';
                         measuredW = ctx.measureText(text).width;
-                        padX = fs * 0.65;
+                        padX = fs * 0.55;
                     }
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    var x = (xPct / 100) * canvas.width;
-                    var y = (yPct / 100) * canvas.height;
-                    var padY = fs * 0.4;
+                    var cx = (xPct / 100) * canvas.width;
+                    var cy = (yPct / 100) * canvas.height;
+                    var padY = fs * 0.38;
                     if (cfg.use_bg) {
-                        var bw = Math.min(maxBoxW, measuredW + padX * 2);
+                        var bw = maxBoxW;
                         var bh = fs + padY * 2;
-                        ctx.fillStyle = cfg.bg_color || '#0f172a';
+                        ctx.fillStyle = mkHexToRgba(cfg.bg_color, cfg.bg_opacity);
                         ctx.beginPath();
                         if (ctx.roundRect) {
-                            ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, Math.round(radiusScale));
+                            ctx.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, Math.round(radiusScale));
                         } else {
-                            ctx.rect(x - bw / 2, y - bh / 2, bw, bh);
+                            ctx.rect(cx - bw / 2, cy - bh / 2, bw, bh);
                         }
                         ctx.fill();
                     }
@@ -643,13 +692,29 @@ $default_cfg = [
                         ctx.shadowBlur = 0;
                         ctx.shadowOffsetY = 0;
                     }
-                    ctx.fillStyle = cfg.text_color || '#ffffff';
-                    ctx.fillText(text, x, y, maxBoxW - padX);
+                    var aln = fieldAlign || 'center';
+                    ctx.textAlign = aln;
+                    ctx.textBaseline = 'middle';
+                    var drawX = cx;
+                    if (aln === 'left') drawX = cx - (maxBoxW / 2) + padX;
+                    if (aln === 'right') drawX = cx + (maxBoxW / 2) - padX;
+
+                    var stW = parseFloat(cfg.stroke_width || 0) * (canvas.width / 420);
+                    if (stW > 0) {
+                        ctx.lineWidth = stW * 2;
+                        ctx.strokeStyle = cfg.stroke_color || '#000000';
+                        ctx.lineJoin = 'round';
+                        ctx.strokeText(text, drawX, cy, maxBoxW - padX * 1.5);
+                    }
+                    ctx.fillStyle = fieldCol || cfg.text_color || '#ffffff';
+                    ctx.fillText(text, drawX, cy, maxBoxW - padX * 1.5);
                 }
 
-                drawBadge(cfg.show_name, BRANCH_INFO.name, cfg.name_x, cfg.name_y, cfg.name_w || 84, baseFs);
-                drawBadge(cfg.show_email, BRANCH_INFO.email, cfg.email_x, cfg.email_y, cfg.email_w || 44, baseFs * 0.82);
-                drawBadge(cfg.show_mobile, BRANCH_INFO.mobile, cfg.mobile_x, cfg.mobile_y, cfg.mobile_w || 36, baseFs * 0.82);
+                var dFs = cfg.font_size || 18;
+                drawBadge(cfg.show_name, BRANCH_INFO.name, cfg.name_x, cfg.name_y, cfg.name_w || 84, cfg.name_fs || dFs, cfg.name_color, cfg.name_align);
+                drawBadge(cfg.show_address, BRANCH_INFO.address, cfg.address_x || 50, cfg.address_y || 84, cfg.address_w || 84, cfg.address_fs || (dFs * 0.78), cfg.address_color, cfg.address_align);
+                drawBadge(cfg.show_email, BRANCH_INFO.email, cfg.email_x, cfg.email_y, cfg.email_w || 44, cfg.email_fs || (dFs * 0.82), cfg.email_color, cfg.email_align);
+                drawBadge(cfg.show_mobile, BRANCH_INFO.mobile, cfg.mobile_x, cfg.mobile_y, cfg.mobile_w || 36, cfg.mobile_fs || (dFs * 0.82), cfg.mobile_color, cfg.mobile_align);
 
                 var a = document.createElement('a');
                 a.download = (title || 'poster').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png';

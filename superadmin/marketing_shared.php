@@ -44,18 +44,14 @@ function mk_sa_youtube_id(string $url): ?string {
 
 function mk_default_poster_config(): array {
     return [
-        'show_name'   => 1,
-        'show_email'  => 1,
-        'show_mobile' => 1,
-        'name_x'      => 50,
-        'name_y'      => 80,
-        'name_w'      => 84,
-        'email_x'     => 28,
-        'email_y'     => 91,
-        'email_w'     => 44,
-        'mobile_x'    => 76,
-        'mobile_y'    => 91,
-        'mobile_w'    => 36,
+        'show_name'    => 1,
+        'show_email'   => 1,
+        'show_mobile'  => 1,
+        'show_address' => 1,
+        'name_x'       => 50, 'name_y' => 76, 'name_w' => 84, 'name_fs' => 22, 'name_color' => '#ffffff', 'name_align' => 'center',
+        'address_x'    => 50, 'address_y' => 84, 'address_w' => 84, 'address_fs' => 14, 'address_color' => '#ffffff', 'address_align' => 'center',
+        'email_x'      => 28, 'email_y' => 92, 'email_w' => 44, 'email_fs' => 14, 'email_color' => '#ffffff', 'email_align' => 'left',
+        'mobile_x'     => 76, 'mobile_y' => 92, 'mobile_w' => 36, 'mobile_fs' => 14, 'mobile_color' => '#ffffff', 'mobile_align' => 'right',
         'font_size'      => 18,
         'font_family'    => 'Plus Jakarta Sans',
         'font_weight'    => '800',
@@ -63,9 +59,17 @@ function mk_default_poster_config(): array {
         'letter_spacing' => 0,
         'border_radius'  => 6,
         'text_shadow'    => 0,
+        'stroke_width'   => 0,
+        'stroke_color'   => '#000000',
         'text_color'     => '#ffffff',
-        'bg_color'       => '#0f172a',
-        'use_bg'         => 1,
+        'bg_color'            => '#0f172a',
+        'bg_opacity'          => 92,
+        'use_bg'              => 0,
+        'footer_bar'          => 1,
+        'footer_bar_color'    => '#0f172a',
+        'footer_bar_opacity'  => 94,
+        'footer_bar_height'   => 24,
+        'footer_accent_color' => '#facc15',
     ];
 }
 
@@ -216,19 +220,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_marketing_resour
 
         $poster_cfg_json = null;
         if ($mk_type === 'image') {
+            $def_tc = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($_POST['text_color'] ?? '')) ? $_POST['text_color'] : '#ffffff';
+            $valid_align = static fn($v, $fb) => in_array((string)$v, ['left', 'center', 'right'], true) ? (string)$v : $fb;
+            $valid_hex   = static fn($v, $fb) => preg_match('/^#[0-9a-fA-F]{6}$/', (string)$v) ? (string)$v : $fb;
             $cfg = [
-                'show_name'   => !empty($_POST['show_name']) ? 1 : 0,
-                'show_email'  => !empty($_POST['show_email']) ? 1 : 0,
-                'show_mobile' => !empty($_POST['show_mobile']) ? 1 : 0,
-                'name_x'      => max(5, min(95, (float)($_POST['name_x'] ?? 50))),
-                'name_y'      => max(5, min(95, (float)($_POST['name_y'] ?? 80))),
-                'name_w'      => max(15, min(96, (float)($_POST['name_w'] ?? 84))),
-                'email_x'     => max(5, min(95, (float)($_POST['email_x'] ?? 28))),
-                'email_y'     => max(5, min(95, (float)($_POST['email_y'] ?? 91))),
-                'email_w'     => max(15, min(96, (float)($_POST['email_w'] ?? 44))),
-                'mobile_x'    => max(5, min(95, (float)($_POST['mobile_x'] ?? 76))),
-                'mobile_y'    => max(5, min(95, (float)($_POST['mobile_y'] ?? 91))),
-                'mobile_w'    => max(15, min(96, (float)($_POST['mobile_w'] ?? 36))),
+                'show_name'      => !empty($_POST['show_name']) ? 1 : 0,
+                'show_email'     => !empty($_POST['show_email']) ? 1 : 0,
+                'show_mobile'    => !empty($_POST['show_mobile']) ? 1 : 0,
+                'show_address'   => !empty($_POST['show_address']) ? 1 : 0,
+                'name_x'         => max(2, min(98, (float)($_POST['name_x'] ?? 50))),
+                'name_y'         => max(2, min(98, (float)($_POST['name_y'] ?? 76))),
+                'name_w'         => max(10, min(98, (float)($_POST['name_w'] ?? 84))),
+                'name_fs'        => max(8, min(60, (int)($_POST['name_fs'] ?? 22))),
+                'name_color'     => $valid_hex($_POST['name_color'] ?? '', $def_tc),
+                'name_align'     => $valid_align($_POST['name_align'] ?? '', 'center'),
+                'address_x'      => max(2, min(98, (float)($_POST['address_x'] ?? 50))),
+                'address_y'      => max(2, min(98, (float)($_POST['address_y'] ?? 84))),
+                'address_w'      => max(10, min(98, (float)($_POST['address_w'] ?? 84))),
+                'address_fs'     => max(8, min(60, (int)($_POST['address_fs'] ?? 14))),
+                'address_color'  => $valid_hex($_POST['address_color'] ?? '', $def_tc),
+                'address_align'  => $valid_align($_POST['address_align'] ?? '', 'center'),
+                'email_x'        => max(2, min(98, (float)($_POST['email_x'] ?? 28))),
+                'email_y'        => max(2, min(98, (float)($_POST['email_y'] ?? 92))),
+                'email_w'        => max(10, min(98, (float)($_POST['email_w'] ?? 44))),
+                'email_fs'       => max(8, min(60, (int)($_POST['email_fs'] ?? 14))),
+                'email_color'    => $valid_hex($_POST['email_color'] ?? '', $def_tc),
+                'email_align'    => $valid_align($_POST['email_align'] ?? '', 'left'),
+                'mobile_x'       => max(2, min(98, (float)($_POST['mobile_x'] ?? 76))),
+                'mobile_y'       => max(2, min(98, (float)($_POST['mobile_y'] ?? 92))),
+                'mobile_w'       => max(10, min(98, (float)($_POST['mobile_w'] ?? 36))),
+                'mobile_fs'      => max(8, min(60, (int)($_POST['mobile_fs'] ?? 14))),
+                'mobile_color'   => $valid_hex($_POST['mobile_color'] ?? '', $def_tc),
+                'mobile_align'   => $valid_align($_POST['mobile_align'] ?? '', 'right'),
                 'font_size'      => max(10, min(48, (int)($_POST['font_size'] ?? 18))),
                 'font_family'    => in_array($_POST['font_family'] ?? '', ['Plus Jakarta Sans', 'Poppins', 'Montserrat', 'Playfair Display', 'Merriweather', 'Bebas Neue', 'Oswald', 'Roboto Slab'], true) ? $_POST['font_family'] : 'Plus Jakarta Sans',
                 'font_weight'    => in_array((string)($_POST['font_weight'] ?? '800'), ['500', '600', '700', '800', '900'], true) ? (string)$_POST['font_weight'] : '800',
@@ -236,9 +259,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_marketing_resour
                 'letter_spacing' => max(0, min(6, (int)($_POST['letter_spacing'] ?? 0))),
                 'border_radius'  => max(0, min(24, (int)($_POST['border_radius'] ?? 6))),
                 'text_shadow'    => !empty($_POST['text_shadow']) ? 1 : 0,
-                'text_color'     => preg_match('/^#[0-9a-fA-F]{6}$/', (string)($_POST['text_color'] ?? '')) ? $_POST['text_color'] : '#ffffff',
-                'bg_color'       => preg_match('/^#[0-9a-fA-F]{6}$/', (string)($_POST['bg_color'] ?? '')) ? $_POST['bg_color'] : '#0f172a',
-                'use_bg'         => !empty($_POST['use_bg']) ? 1 : 0,
+                'stroke_width'   => max(0, min(4, (float)($_POST['stroke_width'] ?? 0))),
+                'stroke_color'   => $valid_hex($_POST['stroke_color'] ?? '', '#000000'),
+                'text_color'     => $def_tc,
+                'bg_color'            => $valid_hex($_POST['bg_color'] ?? '', '#0f172a'),
+                'bg_opacity'          => max(15, min(100, (int)($_POST['bg_opacity'] ?? 92))),
+                'use_bg'              => !empty($_POST['use_bg']) ? 1 : 0,
+                'footer_bar'          => !empty($_POST['footer_bar']) ? 1 : 0,
+                'footer_bar_color'    => $valid_hex($_POST['footer_bar_color'] ?? '', '#0f172a'),
+                'footer_bar_opacity'  => max(25, min(100, (int)($_POST['footer_bar_opacity'] ?? 94))),
+                'footer_bar_height'   => max(10, min(42, (int)($_POST['footer_bar_height'] ?? 24))),
+                'footer_accent_color' => $valid_hex($_POST['footer_accent_color'] ?? '', '#facc15'),
             ];
             $poster_cfg_json = json_encode($cfg);
         }
@@ -377,12 +408,36 @@ if (!empty($edit_item['poster_config'])) {
         }
         .mk-drag-badge {
             position: absolute; transform: translate(-50%, -50%);
-            padding: 0.25em 0.55em; border-radius: 6px; font-weight: 800; white-space: nowrap;
-            cursor: grab; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-            border: 1.5px dashed rgba(56, 189, 248, 0.9); line-height: 1.25;
+            padding: 0.2em 0.5em; border-radius: 6px; font-weight: 800; white-space: nowrap;
+            cursor: grab; box-shadow: none;
+            border: 1px dashed rgba(56, 189, 248, 0.45); line-height: 1.25;
             text-align: center; box-sizing: border-box; overflow: visible;
             display: flex; align-items: center; justify-content: center;
-            z-index: 3;
+            z-index: 3; transition: border-color 0.15s ease;
+        }
+        .mk-drag-badge:hover { border-color: rgba(56, 189, 248, 0.95); }
+        .mk-drag-badge .mk-resize-handle { opacity: 0; transition: opacity 0.15s ease; }
+        .mk-drag-badge:hover .mk-resize-handle, .mk-drag-badge.mk-selected .mk-resize-handle { opacity: 1; }
+        .mk-footer-bar {
+            position: absolute; left: 0; right: 0; bottom: 0;
+            pointer-events: none; z-index: 2; box-sizing: border-box;
+        }
+        .mk-theme-strip {
+            display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;
+        }
+        .mk-theme-btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 5px 10px; border-radius: 999px; border: 1.5px solid #cbd5e1;
+            background: #ffffff; color: #1e293b; font-size: 0.72rem; font-weight: 800;
+            cursor: pointer; transition: all 0.15s ease;
+        }
+        .mk-theme-btn:hover { border-color: #7c3aed; background: #f5f3ff; }
+        .mk-theme-btn.auto {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed); color: #fff; border-color: transparent;
+        }
+        .mk-theme-btn.auto:hover { filter: brightness(1.08); }
+        .mk-swatch {
+            width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.18); flex-shrink: 0;
         }
         .mk-drag-badge span.mk-badge-txt {
             display: block; width: 100%; overflow: hidden; text-overflow: clip; pointer-events: none;
@@ -394,12 +449,18 @@ if (!empty($edit_item['poster_config'])) {
             z-index: 5;
         }
         .mk-drag-badge:active { cursor: grabbing; }
+        .mk-drag-badge.mk-selected {
+            border: 2px solid #facc15 !important;
+            box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.35), 0 4px 12px rgba(0,0,0,0.3);
+        }
         .mk-coord-grid {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
             background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; margin-bottom: 12px;
         }
-        .mk-coord-box { font-size: 0.74rem; font-weight: 700; color: #334155; }
-        .mk-coord-box input[type="number"] { padding: 5px 7px; font-size: 0.78rem; margin-top: 3px; }
+        .mk-coord-box { font-size: 0.72rem; font-weight: 700; color: #334155; background: #fff; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 8px; cursor: pointer; }
+        .mk-coord-box.mk-box-active { border-color: #7c3aed; background: #faf5ff; }
+        .mk-coord-box input[type="number"], .mk-coord-box select { padding: 4px 6px; font-size: 0.75rem; margin-top: 2px; border: 1px solid #cbd5e1; border-radius: 6px; width: 100%; }
+        .mk-mini-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 4px; }
         .mk-thumb { width: 120px; height: 120px; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; background: #f8fafc; flex-shrink: 0; position: relative; }
         .mk-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .mk-yt-box { width: 220px; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; background: #0f172a; flex-shrink: 0; }
@@ -512,49 +573,83 @@ if (!empty($edit_item['poster_config'])) {
                             $preview_src = !empty($edit_item['file_path']) ? '../' . ltrim($edit_item['file_path'], '/') : '';
                         ?>
                             <div class="fg" style="margin-top:14px;">
-                                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
+                                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
                                     <label style="margin-bottom:0;"><i class="fas fa-crosshairs" style="color:#7c3aed;"></i> Visual Dynamic Placement</label>
-                                    <button type="button" id="btnOpenBigEditor" class="sa-btn sa-btn-outline sa-btn-sm" style="padding:4px 10px; font-size:0.74rem;">
-                                        <i class="fas fa-expand"></i> Big Image Preview
+                                    <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                                        <button type="button" id="btnAutoFooter" class="sa-btn sa-btn-outline sa-btn-sm" style="padding:4px 9px; font-size:0.72rem;" title="Auto-arrange School Name, Address, Email & Mobile cleanly">
+                                            <i class="fas fa-wand-magic-sparkles"></i> Auto Layout
+                                        </button>
+                                        <button type="button" id="btnCenterActiveX" class="sa-btn sa-btn-outline sa-btn-sm" style="padding:4px 9px; font-size:0.72rem;" title="Center selected field horizontally">
+                                            <i class="fas fa-align-center"></i> Center X
+                                        </button>
+                                        <button type="button" id="btnOpenBigEditor" class="sa-btn sa-btn-primary sa-btn-sm" style="padding:4px 10px; font-size:0.72rem;">
+                                            <i class="fas fa-expand"></i> Big Image Preview
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="mk-theme-strip">
+                                    <button type="button" class="mk-theme-btn auto" onclick="autoMatchPosterDesign()" title="Scan poster colors & auto-design high-contrast text, footer bar & fonts">
+                                        <i class="fas fa-wand-magic-sparkles"></i> Auto-Design from Poster
                                     </button>
+                                    <button type="button" class="mk-theme-btn" onclick="applyPosterTheme('royal')"><span class="mk-swatch" style="background:linear-gradient(135deg,#0f172a 60%,#facc15 60%);"></span>Royal Navy</button>
+                                    <button type="button" class="mk-theme-btn" onclick="applyPosterTheme('light')"><span class="mk-swatch" style="background:linear-gradient(135deg,#ffffff 60%,#2563eb 60%);"></span>Clean Light</button>
+                                    <button type="button" class="mk-theme-btn" onclick="applyPosterTheme('crimson')"><span class="mk-swatch" style="background:linear-gradient(135deg,#881337 60%,#fde047 60%);"></span>Crimson</button>
+                                    <button type="button" class="mk-theme-btn" onclick="applyPosterTheme('emerald')"><span class="mk-swatch" style="background:linear-gradient(135deg,#064e3b 60%,#34d399 60%);"></span>Emerald</button>
+                                    <button type="button" class="mk-theme-btn" onclick="applyPosterTheme('gold')"><span class="mk-swatch" style="background:linear-gradient(135deg,#1c1917 60%,#f59e0b 60%);"></span>Classic Gold</button>
+                                    <button type="button" class="mk-theme-btn" onclick="applyPosterTheme('glass')"><span class="mk-swatch" style="background:linear-gradient(135deg,#334155 50%,#e2e8f0 50%);"></span>No Bar (Glass)</button>
                                 </div>
                                 <div class="mk-poster-outer">
                                     <div class="mk-poster-stage" id="mkPosterStage">
                                         <img id="mkPosterPreviewImg" src="<?php echo htmlspecialchars($preview_src); ?>" alt="" style="<?php echo $preview_src === '' ? 'display:none;' : ''; ?>">
+                                        <div class="mk-footer-bar" id="mkFooterBarSm"></div>
                                         <div id="mkPosterEmptyHint" style="<?php echo $preview_src !== '' ? 'display:none;' : ''; ?> width:320px; height:220px; display:flex; align-items:center; justify-content:center; color:#cbd5e1; font-size:0.82rem; font-weight:700; text-align:center; padding:16px; line-height:1.4;">
-                                            Select a poster image above to preview &amp; drag School Name, Email &amp; Mobile
+                                            Select a poster image above to preview &amp; drag School Name, Address, Email &amp; Mobile
                                         </div>
                                         <div class="mk-drag-badge" data-field="name" id="badge_name"><span class="mk-badge-txt">ABSS Model School</span><span class="mk-resize-handle" data-resize="name" title="Drag to resize box width"></span></div>
+                                        <div class="mk-drag-badge" data-field="address" id="badge_address"><span class="mk-badge-txt">Main Road, Gaya, Bihar</span><span class="mk-resize-handle" data-resize="address" title="Drag to resize box width"></span></div>
                                         <div class="mk-drag-badge" data-field="email" id="badge_email"><span class="mk-badge-txt">school@abss.in</span><span class="mk-resize-handle" data-resize="email" title="Drag to resize box width"></span></div>
                                         <div class="mk-drag-badge" data-field="mobile" id="badge_mobile"><span class="mk-badge-txt">+91 9876543210</span><span class="mk-resize-handle" data-resize="mobile" title="Drag to resize box width"></span></div>
                                     </div>
                                 </div>
 
+                                <?php
+                                $field_meta = [
+                                    'name'    => ['label' => 'School Name', 'x' => 50, 'y' => 76, 'w' => 84, 'fs' => 22, 'align' => 'center'],
+                                    'address' => ['label' => 'Address',     'x' => 50, 'y' => 84, 'w' => 84, 'fs' => 14, 'align' => 'center'],
+                                    'email'   => ['label' => 'Email',       'x' => 28, 'y' => 92, 'w' => 44, 'fs' => 14, 'align' => 'left'],
+                                    'mobile'  => ['label' => 'Mobile',      'x' => 76, 'y' => 92, 'w' => 36, 'fs' => 14, 'align' => 'right'],
+                                ];
+                                ?>
                                 <div class="mk-coord-grid">
-                                    <div class="mk-coord-box">
-                                        <label style="display:flex;align-items:center;gap:5px;text-transform:none;margin-bottom:4px;">
-                                            <input type="checkbox" name="show_name" id="chk_name" value="1" <?php echo !empty($active_cfg['show_name']) ? 'checked' : ''; ?>> School Name
-                                        </label>
-                                        X%: <input type="number" name="name_x" id="in_name_x" min="5" max="95" value="<?php echo (int)$active_cfg['name_x']; ?>">
-                                        Y%: <input type="number" name="name_y" id="in_name_y" min="5" max="95" value="<?php echo (int)$active_cfg['name_y']; ?>">
-                                        Box W%: <input type="number" name="name_w" id="in_name_w" min="15" max="96" value="<?php echo (int)($active_cfg['name_w'] ?? 84); ?>">
-                                    </div>
-                                    <div class="mk-coord-box">
-                                        <label style="display:flex;align-items:center;gap:5px;text-transform:none;margin-bottom:4px;">
-                                            <input type="checkbox" name="show_email" id="chk_email" value="1" <?php echo !empty($active_cfg['show_email']) ? 'checked' : ''; ?>> Email
-                                        </label>
-                                        X%: <input type="number" name="email_x" id="in_email_x" min="5" max="95" value="<?php echo (int)$active_cfg['email_x']; ?>">
-                                        Y%: <input type="number" name="email_y" id="in_email_y" min="5" max="95" value="<?php echo (int)$active_cfg['email_y']; ?>">
-                                        Box W%: <input type="number" name="email_w" id="in_email_w" min="15" max="96" value="<?php echo (int)($active_cfg['email_w'] ?? 44); ?>">
-                                    </div>
-                                    <div class="mk-coord-box">
-                                        <label style="display:flex;align-items:center;gap:5px;text-transform:none;margin-bottom:4px;">
-                                            <input type="checkbox" name="show_mobile" id="chk_mobile" value="1" <?php echo !empty($active_cfg['show_mobile']) ? 'checked' : ''; ?>> Mobile
-                                        </label>
-                                        X%: <input type="number" name="mobile_x" id="in_mobile_x" min="5" max="95" value="<?php echo (int)$active_cfg['mobile_x']; ?>">
-                                        Y%: <input type="number" name="mobile_y" id="in_mobile_y" min="5" max="95" value="<?php echo (int)$active_cfg['mobile_y']; ?>">
-                                        Box W%: <input type="number" name="mobile_w" id="in_mobile_w" min="15" max="96" value="<?php echo (int)($active_cfg['mobile_w'] ?? 36); ?>">
-                                    </div>
+                                    <?php foreach ($field_meta as $fk => $fm):
+                                        $f_col = (string)($active_cfg[$fk . '_color'] ?? ($active_cfg['text_color'] ?? '#ffffff'));
+                                        $f_aln = (string)($active_cfg[$fk . '_align'] ?? $fm['align']);
+                                        $f_fs  = (int)($active_cfg[$fk . '_fs'] ?? $fm['fs']);
+                                    ?>
+                                        <div class="mk-coord-box" data-box-field="<?php echo $fk; ?>" onclick="selectPosterField('<?php echo $fk; ?>')">
+                                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                                                <label style="display:flex;align-items:center;gap:5px;text-transform:none;margin:0;cursor:pointer;">
+                                                    <input type="checkbox" name="show_<?php echo $fk; ?>" id="chk_<?php echo $fk; ?>" value="1" <?php echo !empty($active_cfg['show_' . $fk]) ? 'checked' : ''; ?>> <?php echo $fm['label']; ?>
+                                                </label>
+                                                <input type="color" name="<?php echo $fk; ?>_color" id="in_<?php echo $fk; ?>_color" value="<?php echo htmlspecialchars($f_col); ?>" style="width:26px;height:20px;border:1px solid #cbd5e1;border-radius:4px;padding:0;cursor:pointer;" title="Field Text Color">
+                                            </div>
+                                            <div class="mk-mini-row">
+                                                <div>X%<input type="number" step="0.5" name="<?php echo $fk; ?>_x" id="in_<?php echo $fk; ?>_x" min="2" max="98" value="<?php echo (float)($active_cfg[$fk . '_x'] ?? $fm['x']); ?>"></div>
+                                                <div>Y%<input type="number" step="0.5" name="<?php echo $fk; ?>_y" id="in_<?php echo $fk; ?>_y" min="2" max="98" value="<?php echo (float)($active_cfg[$fk . '_y'] ?? $fm['y']); ?>"></div>
+                                                <div>W%<input type="number" step="1" name="<?php echo $fk; ?>_w" id="in_<?php echo $fk; ?>_w" min="10" max="98" value="<?php echo (int)($active_cfg[$fk . '_w'] ?? $fm['w']); ?>"></div>
+                                            </div>
+                                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-top:4px;">
+                                                <div>Size<input type="number" name="<?php echo $fk; ?>_fs" id="in_<?php echo $fk; ?>_fs" min="8" max="60" value="<?php echo $f_fs; ?>"></div>
+                                                <div>Align
+                                                    <select name="<?php echo $fk; ?>_align" id="in_<?php echo $fk; ?>_align">
+                                                        <option value="left" <?php echo $f_aln === 'left' ? 'selected' : ''; ?>>Left</option>
+                                                        <option value="center" <?php echo $f_aln === 'center' ? 'selected' : ''; ?>>Center</option>
+                                                        <option value="right" <?php echo $f_aln === 'right' ? 'selected' : ''; ?>>Right</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
                                 </div>
 
                                 <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
@@ -593,7 +688,7 @@ if (!empty($edit_item['poster_config'])) {
 
                                 <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; align-items:end; margin-bottom:8px;">
                                     <div class="fg" style="margin-bottom:0;">
-                                        <label>Font Size (px)</label>
+                                        <label>Default Size (px)</label>
                                         <input type="number" name="font_size" id="in_font_size" min="10" max="48" value="<?php echo (int)$active_cfg['font_size']; ?>">
                                     </div>
                                     <div class="fg" style="margin-bottom:0;">
@@ -606,19 +701,61 @@ if (!empty($edit_item['poster_config'])) {
                                     </div>
                                 </div>
 
-                                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; align-items:end;">
+                                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; align-items:end; margin-bottom:8px;">
                                     <div class="fg" style="margin-bottom:0;">
-                                        <label>Text Color</label>
-                                        <input type="color" name="text_color" id="in_text_color" value="<?php echo htmlspecialchars($active_cfg['text_color']); ?>" style="width:100%; height:38px; border-radius:8px; border:1px solid #cbd5e1; padding:2px;">
+                                        <label>Default Color</label>
+                                        <input type="color" name="text_color" id="in_text_color" value="<?php echo htmlspecialchars($active_cfg['text_color']); ?>" style="width:100%; height:36px; border-radius:8px; border:1px solid #cbd5e1; padding:2px;">
                                     </div>
                                     <div class="fg" style="margin-bottom:0;">
                                         <label style="display:flex;align-items:center;gap:5px;">
                                             <input type="checkbox" name="use_bg" id="chk_use_bg" value="1" <?php echo !empty($active_cfg['use_bg']) ? 'checked' : ''; ?>> Pill Bg
                                         </label>
-                                        <input type="color" name="bg_color" id="in_bg_color" value="<?php echo htmlspecialchars($active_cfg['bg_color']); ?>" style="width:100%; height:38px; border-radius:8px; border:1px solid #cbd5e1; padding:2px;">
+                                        <input type="color" name="bg_color" id="in_bg_color" value="<?php echo htmlspecialchars($active_cfg['bg_color']); ?>" style="width:100%; height:36px; border-radius:8px; border:1px solid #cbd5e1; padding:2px;">
                                     </div>
                                     <div class="fg" style="margin-bottom:0;">
-                                        <label style="display:flex;align-items:center;gap:5px;text-transform:none;height:38px;">
+                                        <label>Bg Opacity (%)</label>
+                                        <input type="number" name="bg_opacity" id="in_bg_opacity" min="15" max="100" value="<?php echo (int)($active_cfg['bg_opacity'] ?? 88); ?>">
+                                    </div>
+                                </div>
+
+                                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:9px; margin-bottom:8px;">
+                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                        <label style="display:flex; align-items:center; gap:6px; margin:0; cursor:pointer; color:#0f172a;">
+                                            <input type="checkbox" name="footer_bar" id="chk_footer_bar" value="1" <?php echo !empty($active_cfg['footer_bar']) ? 'checked' : ''; ?>> Full-Width Footer Strip
+                                        </label>
+                                        <span style="font-size:0.7rem; color:#64748b; font-weight:600;">Clean print banner</span>
+                                    </div>
+                                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:6px; align-items:end;">
+                                        <div>
+                                            <label style="font-size:0.66rem;">Bar Color</label>
+                                            <input type="color" name="footer_bar_color" id="in_footer_bar_color" value="<?php echo htmlspecialchars((string)($active_cfg['footer_bar_color'] ?? '#0f172a')); ?>" style="width:100%; height:32px; border-radius:6px; border:1px solid #cbd5e1; padding:1px;">
+                                        </div>
+                                        <div>
+                                            <label style="font-size:0.66rem;">Accent Line</label>
+                                            <input type="color" name="footer_accent_color" id="in_footer_accent_color" value="<?php echo htmlspecialchars((string)($active_cfg['footer_accent_color'] ?? '#facc15')); ?>" style="width:100%; height:32px; border-radius:6px; border:1px solid #cbd5e1; padding:1px;">
+                                        </div>
+                                        <div>
+                                            <label style="font-size:0.66rem;">Height %</label>
+                                            <input type="number" name="footer_bar_height" id="in_footer_bar_height" min="10" max="42" value="<?php echo (int)($active_cfg['footer_bar_height'] ?? 24); ?>" style="padding:5px 6px; height:32px;">
+                                        </div>
+                                        <div>
+                                            <label style="font-size:0.66rem;">Opacity %</label>
+                                            <input type="number" name="footer_bar_opacity" id="in_footer_bar_opacity" min="25" max="100" value="<?php echo (int)($active_cfg['footer_bar_opacity'] ?? 94); ?>" style="padding:5px 6px; height:32px;">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; align-items:end;">
+                                    <div class="fg" style="margin-bottom:0;">
+                                        <label>Outline Width (px)</label>
+                                        <input type="number" step="0.5" name="stroke_width" id="in_stroke_width" min="0" max="4" value="<?php echo (float)($active_cfg['stroke_width'] ?? 0); ?>">
+                                    </div>
+                                    <div class="fg" style="margin-bottom:0;">
+                                        <label>Outline Color</label>
+                                        <input type="color" name="stroke_color" id="in_stroke_color" value="<?php echo htmlspecialchars((string)($active_cfg['stroke_color'] ?? '#000000')); ?>" style="width:100%; height:36px; border-radius:8px; border:1px solid #cbd5e1; padding:2px;">
+                                    </div>
+                                    <div class="fg" style="margin-bottom:0;">
+                                        <label style="display:flex;align-items:center;gap:5px;text-transform:none;height:36px;">
                                             <input type="checkbox" name="text_shadow" id="chk_text_shadow" value="1" <?php echo !empty($active_cfg['text_shadow']) ? 'checked' : ''; ?>> Text Shadow
                                         </label>
                                     </div>
@@ -708,17 +845,32 @@ if (!empty($edit_item['poster_config'])) {
     <?php if ($mk_type === 'image'): ?>
     <div id="mkBigEditorModal" class="mk-big-modal" onclick="if(event.target === this) closeBigEditor();">
         <div class="mk-big-box">
-            <div class="mk-big-head">
+            <div class="mk-big-head" style="flex-wrap:wrap;">
                 <div>
-                    <strong style="font-size:1rem; color:#0f172a;"><i class="fas fa-crosshairs" style="color:#7c3aed;"></i> Big Image Preview — Drag Tags to Position</strong>
-                    <span style="font-size:0.78rem; color:#64748b; margin-left:8px;">Changes sync automatically to the form</span>
+                    <strong style="font-size:0.98rem; color:#0f172a;"><i class="fas fa-crosshairs" style="color:#7c3aed;"></i> Big Image Preview</strong>
+                    <span id="bigActiveFieldLabel" style="font-size:0.76rem; font-weight:800; color:#7c3aed; background:#f5f3ff; padding:3px 9px; border-radius:999px; margin-left:8px;">Selected: School Name</span>
                 </div>
-                <button type="button" onclick="closeBigEditor()" class="sa-btn sa-btn-primary sa-btn-sm"><i class="fas fa-check"></i> Done</button>
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                    <button type="button" onclick="autoMatchPosterDesign()" class="mk-theme-btn auto" style="padding:5px 10px;"><i class="fas fa-wand-magic-sparkles"></i> Auto-Design</button>
+                    <button type="button" onclick="applyPosterTheme('royal')" class="mk-theme-btn" style="padding:4px 8px;"><span class="mk-swatch" style="background:#0f172a;"></span>Navy</button>
+                    <button type="button" onclick="applyPosterTheme('light')" class="mk-theme-btn" style="padding:4px 8px;"><span class="mk-swatch" style="background:#fff;"></span>Light</button>
+                    <button type="button" onclick="applyPosterTheme('crimson')" class="mk-theme-btn" style="padding:4px 8px;"><span class="mk-swatch" style="background:#881337;"></span>Crimson</button>
+                    <button type="button" onclick="applyPosterTheme('gold')" class="mk-theme-btn" style="padding:4px 8px;"><span class="mk-swatch" style="background:#1c1917;"></span>Gold</button>
+                    <span style="width:1px;height:20px;background:#e2e8f0;margin:0 2px;"></span>
+                    <button type="button" onclick="nudgeActiveField(-0.5, 0)" class="sa-btn sa-btn-outline sa-btn-sm" title="Move Left"><i class="fas fa-arrow-left"></i></button>
+                    <button type="button" onclick="nudgeActiveField(0, -0.5)" class="sa-btn sa-btn-outline sa-btn-sm" title="Move Up"><i class="fas fa-arrow-up"></i></button>
+                    <button type="button" onclick="nudgeActiveField(0, 0.5)" class="sa-btn sa-btn-outline sa-btn-sm" title="Move Down"><i class="fas fa-arrow-down"></i></button>
+                    <button type="button" onclick="nudgeActiveField(0.5, 0)" class="sa-btn sa-btn-outline sa-btn-sm" title="Move Right"><i class="fas fa-arrow-right"></i></button>
+                    <button type="button" onclick="centerActiveFieldX()" class="sa-btn sa-btn-outline sa-btn-sm"><i class="fas fa-align-center"></i> Center X</button>
+                    <button type="button" onclick="closeBigEditor()" class="sa-btn sa-btn-primary sa-btn-sm"><i class="fas fa-check"></i> Done</button>
+                </div>
             </div>
             <div class="mk-big-body">
                 <div class="mk-poster-stage-big" id="mkPosterStageBig">
                     <img id="mkPosterPreviewImgBig" src="<?php echo htmlspecialchars($preview_src); ?>" alt="">
+                    <div class="mk-footer-bar" id="mkFooterBarBig"></div>
                     <div class="mk-drag-badge" data-field="name" id="big_badge_name"><span class="mk-badge-txt">ABSS Model School</span><span class="mk-resize-handle" data-resize="name" title="Drag to resize box width"></span></div>
+                    <div class="mk-drag-badge" data-field="address" id="big_badge_address"><span class="mk-badge-txt">Main Road, Gaya, Bihar</span><span class="mk-resize-handle" data-resize="address" title="Drag to resize box width"></span></div>
                     <div class="mk-drag-badge" data-field="email" id="big_badge_email"><span class="mk-badge-txt">school@abss.in</span><span class="mk-resize-handle" data-resize="email" title="Drag to resize box width"></span></div>
                     <div class="mk-drag-badge" data-field="mobile" id="big_badge_mobile"><span class="mk-badge-txt">+91 9876543210</span><span class="mk-resize-handle" data-resize="mobile" title="Drag to resize box width"></span></div>
                 </div>
@@ -797,24 +949,245 @@ if (!empty($edit_item['poster_config'])) {
                 return fs;
             }
 
+            var activeField = 'name';
+            var fieldNames = { name: 'School Name', address: 'Address', email: 'Email', mobile: 'Mobile' };
+            window.selectPosterField = function(f) {
+                activeField = f;
+                document.querySelectorAll('.mk-coord-box').forEach(function(el) {
+                    el.classList.toggle('mk-box-active', el.getAttribute('data-box-field') === f);
+                });
+                document.querySelectorAll('.mk-drag-badge').forEach(function(b) {
+                    b.classList.toggle('mk-selected', b.getAttribute('data-field') === f);
+                });
+                var lbl = document.getElementById('bigActiveFieldLabel');
+                if (lbl) lbl.textContent = 'Selected: ' + (fieldNames[f] || f);
+            };
+            window.nudgeActiveField = function(dx, dy) {
+                var xEl = document.getElementById('in_' + activeField + '_x');
+                var yEl = document.getElementById('in_' + activeField + '_y');
+                if (xEl) xEl.value = Math.max(2, Math.min(98, (parseFloat(xEl.value || '50') + dx))).toFixed(1);
+                if (yEl) yEl.value = Math.max(2, Math.min(98, (parseFloat(yEl.value || '50') + dy))).toFixed(1);
+                syncBadges();
+            };
+            window.centerActiveFieldX = function() {
+                var xEl = document.getElementById('in_' + activeField + '_x');
+                if (xEl) xEl.value = 50;
+                syncBadges();
+            };
+
+            var btnCenterX = document.getElementById('btnCenterActiveX');
+            if (btnCenterX) btnCenterX.addEventListener('click', window.centerActiveFieldX);
+
+            var POSTER_THEMES = {
+                royal: {
+                    font_family: 'Montserrat', font_weight: '800', text_transform: 'uppercase', letter_spacing: 1,
+                    use_bg: false, footer_bar: true, footer_bar_color: '#0f172a', footer_bar_opacity: 94, footer_bar_height: 22, footer_accent_color: '#facc15',
+                    stroke_width: 0, text_shadow: false, border_radius: 6,
+                    name:    { x: 50, y: 83, w: 92, fs: 22, color: '#ffffff', align: 'center' },
+                    address: { x: 50, y: 89.5, w: 90, fs: 12, color: '#cbd5e1', align: 'center' },
+                    email:   { x: 27, y: 95.5, w: 46, fs: 12, color: '#facc15', align: 'left' },
+                    mobile:  { x: 73, y: 95.5, w: 46, fs: 13, color: '#facc15', align: 'right' }
+                },
+                light: {
+                    font_family: 'Plus Jakarta Sans', font_weight: '800', text_transform: 'none', letter_spacing: 0,
+                    use_bg: false, footer_bar: true, footer_bar_color: '#ffffff', footer_bar_opacity: 96, footer_bar_height: 22, footer_accent_color: '#2563eb',
+                    stroke_width: 0, text_shadow: false, border_radius: 6,
+                    name:    { x: 50, y: 83, w: 92, fs: 22, color: '#0f172a', align: 'center' },
+                    address: { x: 50, y: 89.5, w: 90, fs: 12, color: '#475569', align: 'center' },
+                    email:   { x: 27, y: 95.5, w: 46, fs: 12, color: '#2563eb', align: 'left' },
+                    mobile:  { x: 73, y: 95.5, w: 46, fs: 13, color: '#2563eb', align: 'right' }
+                },
+                crimson: {
+                    font_family: 'Oswald', font_weight: '700', text_transform: 'uppercase', letter_spacing: 1,
+                    use_bg: false, footer_bar: true, footer_bar_color: '#881337', footer_bar_opacity: 95, footer_bar_height: 22, footer_accent_color: '#fde047',
+                    stroke_width: 0, text_shadow: false, border_radius: 4,
+                    name:    { x: 50, y: 83, w: 92, fs: 24, color: '#ffffff', align: 'center' },
+                    address: { x: 50, y: 89.5, w: 90, fs: 12, color: '#ffe4e6', align: 'center' },
+                    email:   { x: 27, y: 95.5, w: 46, fs: 12, color: '#fde047', align: 'left' },
+                    mobile:  { x: 73, y: 95.5, w: 46, fs: 13, color: '#fde047', align: 'right' }
+                },
+                emerald: {
+                    font_family: 'Poppins', font_weight: '800', text_transform: 'none', letter_spacing: 0,
+                    use_bg: false, footer_bar: true, footer_bar_color: '#064e3b', footer_bar_opacity: 94, footer_bar_height: 22, footer_accent_color: '#34d399',
+                    stroke_width: 0, text_shadow: false, border_radius: 8,
+                    name:    { x: 50, y: 83, w: 92, fs: 22, color: '#ffffff', align: 'center' },
+                    address: { x: 50, y: 89.5, w: 90, fs: 12, color: '#d1fae5', align: 'center' },
+                    email:   { x: 27, y: 95.5, w: 46, fs: 12, color: '#fef08a', align: 'left' },
+                    mobile:  { x: 73, y: 95.5, w: 46, fs: 13, color: '#fef08a', align: 'right' }
+                },
+                gold: {
+                    font_family: 'Playfair Display', font_weight: '800', text_transform: 'none', letter_spacing: 0,
+                    use_bg: false, footer_bar: true, footer_bar_color: '#1c1917', footer_bar_opacity: 95, footer_bar_height: 22, footer_accent_color: '#f59e0b',
+                    stroke_width: 0, text_shadow: false, border_radius: 4,
+                    name:    { x: 50, y: 83, w: 92, fs: 23, color: '#fbbf24', align: 'center' },
+                    address: { x: 50, y: 89.5, w: 90, fs: 12, color: '#e7e5e4', align: 'center' },
+                    email:   { x: 27, y: 95.5, w: 46, fs: 12, color: '#fde68a', align: 'left' },
+                    mobile:  { x: 73, y: 95.5, w: 46, fs: 13, color: '#fde68a', align: 'right' }
+                },
+                glass: {
+                    font_family: 'Poppins', font_weight: '800', text_transform: 'none', letter_spacing: 0,
+                    use_bg: false, footer_bar: false, footer_bar_color: '#0f172a', footer_bar_opacity: 85, footer_bar_height: 22, footer_accent_color: '#38bdf8',
+                    stroke_width: 1, stroke_color: '#0f172a', text_shadow: true, border_radius: 6,
+                    name:    { x: 50, y: 82, w: 90, fs: 23, color: '#ffffff', align: 'center' },
+                    address: { x: 50, y: 89, w: 88, fs: 13, color: '#f8fafc', align: 'center' },
+                    email:   { x: 27, y: 95, w: 46, fs: 13, color: '#fef08a', align: 'left' },
+                    mobile:  { x: 73, y: 95, w: 46, fs: 13, color: '#fef08a', align: 'right' }
+                }
+            };
+
+            function rgbToHex(r, g, b) {
+                return '#' + [r, g, b].map(function(x) {
+                    var h = Math.max(0, Math.min(255, Math.round(x))).toString(16);
+                    return h.length === 1 ? '0' + h : h;
+                }).join('');
+            }
+
+            window.applyPosterTheme = function(key, customOverrides) {
+                var t = POSTER_THEMES[key] || POSTER_THEMES.royal;
+                if (customOverrides) t = Object.assign({}, t, customOverrides);
+
+                document.getElementById('in_font_family').value = t.font_family;
+                document.getElementById('in_font_weight').value = t.font_weight;
+                document.getElementById('in_text_transform').value = t.text_transform;
+                document.getElementById('in_letter_spacing').value = t.letter_spacing;
+                document.getElementById('in_border_radius').value = t.border_radius;
+                document.getElementById('chk_use_bg').checked = !!t.use_bg;
+                document.getElementById('chk_text_shadow').checked = !!t.text_shadow;
+                document.getElementById('in_stroke_width').value = t.stroke_width || 0;
+                if (t.stroke_color) document.getElementById('in_stroke_color').value = t.stroke_color;
+                document.getElementById('chk_footer_bar').checked = !!t.footer_bar;
+                document.getElementById('in_footer_bar_color').value = t.footer_bar_color;
+                document.getElementById('in_footer_bar_opacity').value = t.footer_bar_opacity;
+                document.getElementById('in_footer_bar_height').value = t.footer_bar_height;
+                document.getElementById('in_footer_accent_color').value = t.footer_accent_color;
+
+                ['name', 'address', 'email', 'mobile'].forEach(function(k) {
+                    var f = t[k];
+                    if (!f) return;
+                    document.getElementById('chk_' + k).checked = true;
+                    document.getElementById('in_' + k + '_x').value = f.x;
+                    document.getElementById('in_' + k + '_y').value = f.y;
+                    document.getElementById('in_' + k + '_w').value = f.w;
+                    document.getElementById('in_' + k + '_fs').value = f.fs;
+                    document.getElementById('in_' + k + '_color').value = f.color;
+                    document.getElementById('in_' + k + '_align').value = f.align;
+                });
+
+                if (document.fonts && document.fonts.ready) {
+                    document.fonts.ready.then(syncBadges);
+                }
+                syncBadges();
+            };
+
+            window.autoMatchPosterDesign = function() {
+                if (!previewImg || !previewImg.getAttribute('src') || !previewImg.naturalWidth) {
+                    applyPosterTheme('royal');
+                    return;
+                }
+                try {
+                    var c = document.createElement('canvas');
+                    c.width = 48; c.height = 48;
+                    var ctx = c.getContext('2d');
+                    ctx.drawImage(previewImg, 0, 0, 48, 48);
+                    var data = ctx.getImageData(0, 32, 48, 16).data;
+                    var rSum = 0, gSum = 0, bSum = 0, cnt = 0;
+                    var topData = ctx.getImageData(0, 0, 48, 28).data;
+                    var satR = 0, satG = 0, satB = 0, bestSat = -1;
+                    for (var i = 0; i < data.length; i += 4) {
+                        rSum += data[i]; gSum += data[i+1]; bSum += data[i+2]; cnt++;
+                    }
+                    for (var j = 0; j < topData.length; j += 4) {
+                        var tr = topData[j], tg = topData[j+1], tb = topData[j+2];
+                        var mx = Math.max(tr, tg, tb), mn = Math.min(tr, tg, tb);
+                        var sat = mx - mn;
+                        if (sat > bestSat && mx > 60) {
+                            bestSat = sat; satR = tr; satG = tg; satB = tb;
+                        }
+                    }
+                    var avgR = rSum / cnt, avgG = gSum / cnt, avgB = bSum / cnt;
+                    var lum = (0.299 * avgR + 0.587 * avgG + 0.114 * avgB);
+                    var accentHex = bestSat > 45 ? rgbToHex(satR, satG, satB) : (lum > 145 ? '#2563eb' : '#facc15');
+
+                    if (lum > 175) {
+                        // Light/white poster (like certificate or document) -> rich dark slate bar matching poster accent
+                        var barR = bestSat > 45 ? Math.max(12, satR * 0.22) : 15;
+                        var barG = bestSat > 45 ? Math.max(16, satG * 0.22) : 23;
+                        var barB = bestSat > 45 ? Math.max(28, satB * 0.25) : 42;
+                        applyPosterTheme('royal', {
+                            footer_bar_color: rgbToHex(barR, barG, barB),
+                            footer_accent_color: accentHex,
+                            footer_bar_opacity: 96,
+                            font_family: 'Montserrat',
+                            name:    { x: 50, y: 83, w: 92, fs: 22, color: '#ffffff', align: 'center' },
+                            address: { x: 50, y: 89.5, w: 90, fs: 12, color: '#e2e8f0', align: 'center' },
+                            email:   { x: 27, y: 95.5, w: 46, fs: 12, color: '#fde047', align: 'left' },
+                            mobile:  { x: 73, y: 95.5, w: 46, fs: 13, color: '#fde047', align: 'right' }
+                        });
+                    } else {
+                        // Darker colorful poster -> clean bright high-contrast bar or deep complementary dark bar
+                        applyPosterTheme('light', {
+                            footer_bar_color: '#ffffff',
+                            footer_accent_color: accentHex,
+                            footer_bar_opacity: 96,
+                            font_family: 'Poppins',
+                            name:    { x: 50, y: 83, w: 92, fs: 22, color: '#0f172a', align: 'center' },
+                            address: { x: 50, y: 89.5, w: 90, fs: 12, color: '#475569', align: 'center' },
+                            email:   { x: 27, y: 95.5, w: 46, fs: 12, color: accentHex, align: 'left' },
+                            mobile:  { x: 73, y: 95.5, w: 46, fs: 13, color: accentHex, align: 'right' }
+                        });
+                    }
+                } catch (err) {
+                    applyPosterTheme('royal');
+                }
+            };
+
+            var btnAutoFooter = document.getElementById('btnAutoFooter');
+            if (btnAutoFooter) {
+                btnAutoFooter.addEventListener('click', window.autoMatchPosterDesign);
+            }
+
+            function hexToRgba(hex, opPct) {
+                var h = (hex || '#0f172a').replace('#', '');
+                if (h.length !== 6) return 'rgba(15,23,42,0.92)';
+                var r = parseInt(h.substr(0,2), 16), g = parseInt(h.substr(2,2), 16), b = parseInt(h.substr(4,2), 16);
+                return 'rgba(' + r + ',' + g + ',' + b + ',' + (Math.max(15, Math.min(100, opPct)) / 100) + ')';
+            }
+
             var fields = [
                 { key: 'name', ratio: 1.0, sample: 'ABSS Model School' },
+                { key: 'address', ratio: 0.78, sample: 'Main Road, Gaya, Bihar' },
                 { key: 'email', ratio: 0.82, sample: 'school@abss.in' },
                 { key: 'mobile', ratio: 0.82, sample: '+91 9876543210' }
             ];
-            function renderStageBadges(targetStage, prefix) {
+            function renderFooterBar(barEl, stageW) {
+                if (!barEl) return;
+                var show = document.getElementById('chk_footer_bar').checked;
+                if (!show) { barEl.style.display = 'none'; return; }
+                var col = document.getElementById('in_footer_bar_color').value || '#0f172a';
+                var acc = document.getElementById('in_footer_accent_color').value || '#facc15';
+                var ht  = Math.max(10, Math.min(42, parseFloat(document.getElementById('in_footer_bar_height').value || '22')));
+                var op  = parseInt(document.getElementById('in_footer_bar_opacity').value || '94', 10);
+                var linePx = Math.max(2, Math.round(3.5 * (stageW / 420)));
+                barEl.style.display = 'block';
+                barEl.style.height = ht + '%';
+                barEl.style.background = hexToRgba(col, op);
+                barEl.style.borderTop = linePx + 'px solid ' + acc;
+            }
+            function renderStageBadges(targetStage, prefix, footerBarId) {
                 if (!targetStage) return;
                 var stageW = targetStage.clientWidth || 360;
-                var baseFs = parseInt(document.getElementById('in_font_size').value || '18', 10);
+                renderFooterBar(document.getElementById(footerBarId), stageW);
                 var fontFam = document.getElementById('in_font_family').value || 'Plus Jakarta Sans';
                 var fontWt  = document.getElementById('in_font_weight').value || '800';
                 var txtTf   = document.getElementById('in_text_transform').value || 'none';
                 var lSpace  = parseInt(document.getElementById('in_letter_spacing').value || '0', 10);
                 var bRad    = parseInt(document.getElementById('in_border_radius').value || '6', 10);
-                var tc      = document.getElementById('in_text_color').value || '#ffffff';
                 var bc      = document.getElementById('in_bg_color').value || '#0f172a';
+                var bgOp    = parseInt(document.getElementById('in_bg_opacity').value || '88', 10);
                 var useBg   = document.getElementById('chk_use_bg').checked;
                 var useShad = document.getElementById('chk_text_shadow').checked;
+                var stW     = parseFloat(document.getElementById('in_stroke_width').value || '0');
+                var stCol   = document.getElementById('in_stroke_color').value || '#000000';
                 var lSpaceScaled = lSpace * (stageW / 420);
 
                 fields.forEach(function(item) {
@@ -824,38 +1197,51 @@ if (!empty($edit_item['poster_config'])) {
                     var xIn = document.getElementById('in_' + f + '_x');
                     var yIn = document.getElementById('in_' + f + '_y');
                     var wIn = document.getElementById('in_' + f + '_w');
+                    var fsIn = document.getElementById('in_' + f + '_fs');
+                    var colIn = document.getElementById('in_' + f + '_color');
+                    var alnIn = document.getElementById('in_' + f + '_align');
                     if (!badge || !chk || !xIn || !yIn) return;
                     badge.style.display = chk.checked ? 'flex' : 'none';
                     if (!chk.checked) return;
 
-                    var wPct = wIn ? Math.max(15, Math.min(96, parseFloat(wIn.value || '50'))) : 50;
+                    var wPct = wIn ? Math.max(10, Math.min(98, parseFloat(wIn.value || '50'))) : 50;
                     var boxW = (wPct / 100) * stageW;
-                    var targetFs = Math.max(7, baseFs * item.ratio * (stageW / 420));
+                    var fieldFs = fsIn ? parseInt(fsIn.value || '16', 10) : 16;
+                    var targetFs = Math.max(6, fieldFs * (stageW / 420));
                     var fittedFs = fitFontToBox(item.sample, fontFam, fontWt, txtTf, lSpaceScaled, targetFs, boxW);
 
-                    badge.style.left = Math.max(5, Math.min(95, parseFloat(xIn.value || '50'))) + '%';
-                    badge.style.top  = Math.max(5, Math.min(95, parseFloat(yIn.value || '50'))) + '%';
+                    badge.style.left = Math.max(2, Math.min(98, parseFloat(xIn.value || '50'))) + '%';
+                    badge.style.top  = Math.max(2, Math.min(98, parseFloat(yIn.value || '50'))) + '%';
                     badge.style.width = boxW + 'px';
                     badge.style.fontFamily = '"' + fontFam + '", sans-serif';
                     badge.style.fontWeight = fontWt;
                     badge.style.textTransform = txtTf;
                     badge.style.letterSpacing = lSpaceScaled + 'px';
                     badge.style.borderRadius = (bRad * (stageW / 420)) + 'px';
-                    badge.style.color = tc;
-                    badge.style.background = useBg ? bc : 'transparent';
+                    badge.style.color = colIn ? colIn.value : '#ffffff';
+                    badge.style.textAlign = alnIn ? alnIn.value : 'center';
+                    badge.style.background = useBg ? hexToRgba(bc, bgOp) : 'transparent';
                     badge.style.textShadow = useShad ? '0 2px 6px rgba(0,0,0,0.65)' : 'none';
+                    badge.style.webkitTextStroke = stW > 0 ? ((stW * (stageW / 420)) + 'px ' + stCol) : '';
                     badge.style.fontSize = fittedFs + 'px';
                 });
             }
 
             function syncBadges() {
-                renderStageBadges(stage, 'badge_');
+                renderStageBadges(stage, 'badge_', 'mkFooterBarSm');
                 if (bigModal && bigModal.classList.contains('open')) {
-                    renderStageBadges(stageBig, 'big_badge_');
+                    renderStageBadges(stageBig, 'big_badge_', 'mkFooterBarBig');
                 }
             }
 
-            ['chk_name','chk_email','chk_mobile','in_name_x','in_name_y','in_name_w','in_email_x','in_email_y','in_email_w','in_mobile_x','in_mobile_y','in_mobile_w','in_font_size','in_font_family','in_font_weight','in_text_transform','in_letter_spacing','in_border_radius','in_text_color','in_bg_color','chk_use_bg','chk_text_shadow'].forEach(function(id) {
+            ['chk_name','chk_address','chk_email','chk_mobile',
+             'in_name_x','in_name_y','in_name_w','in_name_fs','in_name_color','in_name_align',
+             'in_address_x','in_address_y','in_address_w','in_address_fs','in_address_color','in_address_align',
+             'in_email_x','in_email_y','in_email_w','in_email_fs','in_email_color','in_email_align',
+             'in_mobile_x','in_mobile_y','in_mobile_w','in_mobile_fs','in_mobile_color','in_mobile_align',
+             'in_font_size','in_font_family','in_font_weight','in_text_transform','in_letter_spacing','in_border_radius',
+             'in_text_color','in_bg_color','in_bg_opacity','chk_use_bg','chk_text_shadow','in_stroke_width','in_stroke_color',
+             'chk_footer_bar','in_footer_bar_color','in_footer_bar_opacity','in_footer_bar_height','in_footer_accent_color'].forEach(function(id) {
                 var el = document.getElementById(id);
                 if (el) el.addEventListener('input', syncBadges);
                 if (el) el.addEventListener('change', syncBadges);
@@ -870,12 +1256,14 @@ if (!empty($edit_item['poster_config'])) {
                 container.querySelectorAll('.mk-resize-handle').forEach(function(h) {
                     h.addEventListener('mousedown', function(e) {
                         resizing = h.getAttribute('data-resize');
+                        selectPosterField(resizing);
                         activeStage = container;
                         e.stopPropagation();
                         e.preventDefault();
                     });
                     h.addEventListener('touchstart', function(e) {
                         resizing = h.getAttribute('data-resize');
+                        selectPosterField(resizing);
                         activeStage = container;
                         e.stopPropagation();
                     }, { passive: true });
@@ -884,12 +1272,14 @@ if (!empty($edit_item['poster_config'])) {
                     b.addEventListener('mousedown', function(e) {
                         if (e.target && e.target.classList.contains('mk-resize-handle')) return;
                         dragging = b.getAttribute('data-field');
+                        selectPosterField(dragging);
                         activeStage = container;
                         e.preventDefault();
                     });
                     b.addEventListener('touchstart', function(e) {
                         if (e.target && e.target.classList.contains('mk-resize-handle')) return;
                         dragging = b.getAttribute('data-field');
+                        selectPosterField(dragging);
                         activeStage = container;
                     }, { passive: true });
                 });
@@ -904,15 +1294,15 @@ if (!empty($edit_item['poster_config'])) {
                     var cx = parseFloat(document.getElementById('in_' + resizing + '_x').value || '50');
                     var rightPct = ((clientX - rect.left) / rect.width) * 100;
                     var newW = Math.round(Math.abs(rightPct - cx) * 2);
-                    newW = Math.max(15, Math.min(96, newW));
+                    newW = Math.max(10, Math.min(98, newW));
                     document.getElementById('in_' + resizing + '_w').value = newW;
                     syncBadges();
                     return;
                 }
-                var px = Math.round(((clientX - rect.left) / rect.width) * 100);
-                var py = Math.round(((clientY - rect.top) / rect.height) * 100);
-                px = Math.max(5, Math.min(95, px));
-                py = Math.max(5, Math.min(95, py));
+                var px = Math.round(((clientX - rect.left) / rect.width) * 200) / 2;
+                var py = Math.round(((clientY - rect.top) / rect.height) * 200) / 2;
+                px = Math.max(2, Math.min(98, px));
+                py = Math.max(2, Math.min(98, py));
                 document.getElementById('in_' + dragging + '_x').value = px;
                 document.getElementById('in_' + dragging + '_y').value = py;
                 syncBadges();
@@ -931,6 +1321,7 @@ if (!empty($edit_item['poster_config'])) {
             if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(syncBadges);
             }
+            selectPosterField('name');
             syncBadges();
         })();
     </script>
