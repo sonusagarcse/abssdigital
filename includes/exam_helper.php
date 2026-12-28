@@ -261,7 +261,8 @@ function sync_attempt_to_results(mysqli $conn, int $attemptId): bool
     }
 
     $examDate = !empty($att['submitted_at']) ? date('Y-m-d', strtotime($att['submitted_at'])) : date('Y-m-d');
-    $examName = '[Online] ' . mb_substr((string)$att['exam_title'], 0, 140);
+    $rawTitle = (string)$att['exam_title'];
+    $examName = '[Online] ' . (function_exists('mb_substr') ? mb_substr($rawTitle, 0, 140, 'UTF-8') : substr($rawTitle, 0, 140));
     $remarks = "Auto-graded MCQ | Correct: {$att['correct_count']}, Wrong: {$att['wrong_count']}, Skipped: {$att['unanswered_count']}";
     $rank = 0;
     $tid = (int)$att['tenant_id'];

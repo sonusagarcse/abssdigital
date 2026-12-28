@@ -3,7 +3,11 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/../includes/exam_helper.php';
 
-ensure_exam_tables($conn);
+try {
+    ensure_exam_tables($conn);
+} catch (Throwable $e) {
+    error_log('print_offline_exam_pdf ensure_exam_tables error: ' . $e->getMessage());
+}
 
 $tid = function_exists('current_tenant_id') ? current_tenant_id() : (int)($_SESSION['tenant_id'] ?? 1);
 
@@ -12,22 +16,27 @@ $school_name = 'ABSS Institution';
 $school_sub  = '';
 $school_logo = '';
 if ($tid > 0) {
-    $tq = $conn->prepare("SELECT school_name, branch_name, address, phone, logo_path FROM saas_tenants WHERE id = ? LIMIT 1");
-    if ($tq) {
-        $tq->bind_param("i", $tid);
-        $tq->execute();
-        if ($tr = $tq->get_result()->fetch_assoc()) {
-            if (!empty($tr['school_name'])) $school_name = trim((string)$tr['school_name']);
-            $parts = [];
-            if (!empty($tr['branch_name'])) $parts[] = trim((string)$tr['branch_name']);
-            if (!empty($tr['address']))     $parts[] = trim((string)$tr['address']);
-            if (!empty($tr['phone']))       $parts[] = 'Ph: ' . trim((string)$tr['phone']);
-            $school_sub = implode(' • ', $parts);
-            if (!empty($tr['logo_path'])) {
-                $school_logo = '../' . ltrim((string)$tr['logo_path'], '/');
+    try {
+        $tq = $conn->prepare("SELECT school_name, branch_name, address, phone, logo_path FROM saas_tenants WHERE id = ? LIMIT 1");
+        if ($tq) {
+            $tq->bind_param("i", $tid);
+            $tq->execute();
+            $tres = $tq->get_result();
+            if ($tres && ($tr = $tres->fetch_assoc())) {
+                if (!empty($tr['school_name'])) $school_name = trim((string)$tr['school_name']);
+                $parts = [];
+                if (!empty($tr['branch_name'])) $parts[] = trim((string)$tr['branch_name']);
+                if (!empty($tr['address']))     $parts[] = trim((string)$tr['address']);
+                if (!empty($tr['phone']))       $parts[] = 'Ph: ' . trim((string)$tr['phone']);
+                $school_sub = implode(' • ', $parts);
+                if (!empty($tr['logo_path'])) {
+                    $school_logo = '../' . ltrim((string)$tr['logo_path'], '/');
+                }
             }
+            $tq->close();
         }
-        $tq->close();
+    } catch (Throwable $e) {
+        error_log('print_offline_exam_pdf tenant query error: ' . $e->getMessage());
     }
 }
 
@@ -53,53 +62,68 @@ foreach ($selected_subjects as $sub_name) {
     if ($cnt <= 0) continue;
     $cnt = min($cnt, 200);
 
-    if ($target_group !== 'All Groups') {
-        $q = $conn->prepare("
-            SELECT id, subject, question_text, option_a, option_b, option_c, option_d, correct_option, marks
-            FROM question_bank
-            WHERE LOWER(subject) = LOWER(?) AND (target_group = ? OR target_group = 'All Groups')
-            ORDER BY RAND()
-        ");
-        $q->bind_param("ss", $sub_name, $target_group);
-    } else {
-        $q = $conn->prepare("
-            SELECT id, subject, question_text, option_a, option_b, option_c, option_d, correct_option, marks
-            FROM question_bank
-            WHERE LOWER(subject) = LOWER(?)
-            ORDER BY RAND()
-        ");
-        $q->bind_param("s", $sub_name);
-    }
-
-    if ($q) {
-        $q->execute();
-        $candidates = $q->get_result()->fetch_all(MYSQLI_ASSOC);
-        $q->close();
-
-        $picked = [];
-        foreach ($candidates as $r) {
-            $norm = mb_strtolower(trim((string)preg_replace('/\s+/', ' ', (string)$r['question_text'])));
-            $hash = sha1($norm);
-            if (isset($used_question_hashes[$hash])) {
-                continue;
+    try {
+        if ($target_group !== 'All Groups') {
+            $q = $conn->prepare("
+                SELECT id, subject, question_text, option_a, option_b, option_c, option_d, correct_option, marks
+                FROM question_bank
+                WHERE LOWER(subject) = LOWER(?) AND (target_group = ? OR target_group = 'All Groups')
+                ORDER BY RAND()
+            ");
+            if ($q) {
+                $q->bind_param("ss", $sub_name, $target_group);
             }
-            $used_question_hashes[$hash] = true;
-            $picked[] = $r;
-            if (count($picked) >= $cnt) {
-                break;
+        } else {
+            $q = $conn->prepare("
+                SELECT id, subject, question_text, option_a, option_b, option_c, option_d, correct_option, marks
+                FROM question_bank
+                WHERE LOWER(subject) = LOWER(?)
+                ORDER BY RAND()
+            ");
+            if ($q) {
+                $q->bind_param("s", $sub_name);
             }
         }
 
-        if (!empty($picked)) {
-            $sections[] = [
-                'subject'   => $sub_name,
-                'questions' => $picked,
-            ];
-            foreach ($picked as $r) {
-                $total_questions++;
-                $total_marks += (float)$r['marks'];
+        if ($q) {
+            $q->execute();
+            $qres = $q->get_result();
+            $candidates = [];
+            if ($qres) {
+                while ($row = $qres->fetch_assoc()) {
+                    $candidates[] = $row;
+                }
+            }
+            $q->close();
+
+            $picked = [];
+            foreach ($candidates as $r) {
+                $clean_txt = trim((string)preg_replace('/\s+/', ' ', (string)$r['question_text']));
+                $norm = function_exists('mb_strtolower') ? mb_strtolower($clean_txt, 'UTF-8') : strtolower($clean_txt);
+                $hash = sha1($norm);
+                if (isset($used_question_hashes[$hash])) {
+                    continue;
+                }
+                $used_question_hashes[$hash] = true;
+                $picked[] = $r;
+                if (count($picked) >= $cnt) {
+                    break;
+                }
+            }
+
+            if (!empty($picked)) {
+                $sections[] = [
+                    'subject'   => $sub_name,
+                    'questions' => $picked,
+                ];
+                foreach ($picked as $r) {
+                    $total_questions++;
+                    $total_marks += (float)$r['marks'];
+                }
             }
         }
+    } catch (Throwable $e) {
+        error_log('print_offline_exam_pdf question query error: ' . $e->getMessage());
     }
 }
 ?>
