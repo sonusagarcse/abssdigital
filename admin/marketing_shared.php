@@ -40,23 +40,73 @@ function mk_branch_youtube_id(string $url): ?string {
 }
 
 // Fetch Logged-in Branch's Dynamic School Name, Address, Email & Mobile
+// Priority: saas_tenants -> tenant_settings -> settings (for main branch id=1)
 $branch_school_name = 'ABSS School';
 $branch_address     = '';
 $branch_email       = '';
 $branch_mobile      = '';
 $tid = (int)($current_tid ?? ($_SESSION['tenant_id'] ?? 1));
 if ($tid > 0) {
-    $tq = $conn->prepare("SELECT school_name, address, school_email, email, phone, principal_mobile FROM saas_tenants WHERE id = ? LIMIT 1");
-    if ($tq) {
-        $tq->bind_param("i", $tid);
-        $tq->execute();
-        if ($tr = $tq->get_result()->fetch_assoc()) {
-            if (!empty($tr['school_name'])) $branch_school_name = trim((string)$tr['school_name']);
-            $branch_address = trim((string)($tr['address'] ?? ''));
-            $branch_email   = trim((string)($tr['school_email'] ?: $tr['email'] ?: ''));
-            $branch_mobile  = trim((string)($tr['phone'] ?: $tr['principal_mobile'] ?: ''));
+    try {
+        $tq = $conn->prepare("SELECT school_name, address, school_email, email, phone, principal_mobile FROM saas_tenants WHERE id = ? LIMIT 1");
+        if ($tq) {
+            $tq->bind_param("i", $tid);
+            $tq->execute();
+            $tres = $tq->get_result();
+            if ($tres && ($tr = $tres->fetch_assoc())) {
+                if (!empty($tr['school_name'])) $branch_school_name = trim((string)$tr['school_name']);
+                $branch_address = trim((string)($tr['address'] ?? ''));
+                $branch_email   = trim((string)($tr['school_email'] ?: $tr['email'] ?: ''));
+                $branch_mobile  = trim((string)($tr['phone'] ?: $tr['principal_mobile'] ?: ''));
+            }
+            $tq->close();
         }
-        $tq->close();
+    } catch (Throwable $e) {
+        error_log('marketing_shared saas_tenants lookup error: ' . $e->getMessage());
+    }
+
+    // Fallback to tenant_settings if any field is empty
+    if ($branch_email === '' || $branch_mobile === '' || $branch_address === '' || $branch_school_name === 'ABSS School') {
+        try {
+            $tsq = $conn->prepare("SELECT setting_key, setting_value FROM tenant_settings WHERE tenant_id = ? AND setting_key IN ('school_name', 'school_address', 'school_email', 'school_phone')");
+            if ($tsq) {
+                $tsq->bind_param("i", $tid);
+                $tsq->execute();
+                $tsr = $tsq->get_result();
+                if ($tsr) {
+                    while ($row = $tsr->fetch_assoc()) {
+                        $val = trim((string)($row['setting_value'] ?? ''));
+                        if ($val === '') continue;
+                        if ($row['setting_key'] === 'school_name' && $branch_school_name === 'ABSS School') $branch_school_name = $val;
+                        if ($row['setting_key'] === 'school_address' && $branch_address === '') $branch_address = $val;
+                        if ($row['setting_key'] === 'school_email' && $branch_email === '') $branch_email = $val;
+                        if ($row['setting_key'] === 'school_phone' && $branch_mobile === '') $branch_mobile = $val;
+                    }
+                }
+                $tsq->close();
+            }
+        } catch (Throwable $e) {
+            error_log('marketing_shared tenant_settings lookup error: ' . $e->getMessage());
+        }
+    }
+
+    // Final fallback to global settings table (for main branch id=1 or missing values)
+    if ($tid === 1 && ($branch_email === '' || $branch_mobile === '' || $branch_address === '' || $branch_school_name === 'ABSS School')) {
+        try {
+            $gsr = $conn->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('school_name', 'address', 'contact_address', 'email', 'contact_email', 'phone', 'contact_phone')");
+            if ($gsr) {
+                $gmap = [];
+                while ($row = $gsr->fetch_assoc()) {
+                    $gmap[$row['setting_key']] = trim((string)($row['setting_value'] ?? ''));
+                }
+                if ($branch_school_name === 'ABSS School' && !empty($gmap['school_name'])) $branch_school_name = $gmap['school_name'];
+                if ($branch_address === '') $branch_address = $gmap['address'] ?? ($gmap['contact_address'] ?? '');
+                if ($branch_email === '')   $branch_email   = !empty($gmap['email']) ? $gmap['email'] : ($gmap['contact_email'] ?? '');
+                if ($branch_mobile === '')  $branch_mobile  = !empty($gmap['phone']) ? $gmap['phone'] : ($gmap['contact_phone'] ?? '');
+            }
+        } catch (Throwable $e) {
+            error_log('marketing_shared settings fallback error: ' . $e->getMessage());
+        }
     }
 }
 
@@ -579,6 +629,11 @@ $default_cfg = [
         document.addEventListener('DOMContentLoaded', function() {
             document.querySelectorAll('.mk-poster-stage-sm').forEach(fitStageTags);
         });
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(function() {
+                document.querySelectorAll('.mk-poster-stage-sm, #mkPosterModalStage').forEach(fitStageTags);
+            });
+        }
 
         function openMkVideo(ytId, fileUrl, title, extUrl) {
             document.getElementById('mkPosterModalStage').style.display = 'none';
@@ -620,9 +675,15 @@ $default_cfg = [
             document.getElementById('mkModalImg').src = '';
         }
 
-        function downloadPersonalizedPoster(src, cfg, title) {
+        async function downloadPersonalizedPoster(src, cfg, title) {
+            if (document.fonts && document.fonts.ready) {
+                try { await document.fonts.ready; } catch (e) {}
+            }
             var img = new Image();
             img.crossOrigin = 'anonymous';
+            img.onerror = function() {
+                alert('Unable to load poster image for download. Please open the poster directly.');
+            };
             img.onload = function() {
                 var canvas = document.createElement('canvas');
                 canvas.width = img.naturalWidth || 1080;
