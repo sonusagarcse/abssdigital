@@ -280,6 +280,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_marketing_resour
             $err = "Please upload a file or provide a Google Drive / external link.";
         }
 
+        $saved_preview_item = null;
         if ($err === '') {
             if ($edit_id > 0) {
                 $upd = $conn->prepare("
@@ -291,6 +292,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_marketing_resour
                     $upd->bind_param("ssssssiis", $title, $desc, $school, $file_path, $drive_link, $poster_cfg_json, $is_active, $edit_id, $mk_type);
                     if ($upd->execute()) {
                         $msg = "Marketing resource updated successfully!";
+                        if ($mk_type === 'image' && $file_path !== '') {
+                            $saved_preview_item = [
+                                'title' => $title,
+                                'src'   => '../' . ltrim($file_path, '/'),
+                                'cfg'   => json_decode((string)$poster_cfg_json, true) ?: mk_default_poster_config(),
+                            ];
+                        }
                     } else {
                         $err = "Database error: " . $upd->error;
                     }
@@ -305,6 +313,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_marketing_resour
                     $ins->bind_param("sssssssi", $mk_type, $title, $desc, $school, $file_path, $drive_link, $poster_cfg_json, $is_active);
                     if ($ins->execute()) {
                         $msg = "Added to Marketing Kit & shared with schools!";
+                        if ($mk_type === 'image' && $file_path !== '') {
+                            $saved_preview_item = [
+                                'title' => $title,
+                                'src'   => '../' . ltrim($file_path, '/'),
+                                'cfg'   => json_decode((string)$poster_cfg_json, true) ?: mk_default_poster_config(),
+                            ];
+                        }
                     } else {
                         $err = "Database error: " . $ins->error;
                     }
@@ -345,6 +360,65 @@ if ($iq) {
     $iq->execute();
     $items = $iq->get_result()->fetch_all(MYSQLI_ASSOC);
     $iq->close();
+}
+
+// Fetch all branches with 3-tier dynamic fallback (saas_tenants -> tenant_settings -> settings for id=1)
+$preview_branches = [];
+if ($mk_type === 'image') {
+    try {
+        $global_fb = ['school_name' => '', 'address' => '', 'email' => '', 'phone' => ''];
+        $gsr = $conn->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('school_name', 'address', 'contact_address', 'email', 'contact_email', 'phone', 'contact_phone')");
+        if ($gsr) {
+            $gm = [];
+            while ($gr = $gsr->fetch_assoc()) $gm[$gr['setting_key']] = trim((string)($gr['setting_value'] ?? ''));
+            $global_fb['school_name'] = $gm['school_name'] ?? '';
+            $global_fb['address']     = !empty($gm['address']) ? $gm['address'] : ($gm['contact_address'] ?? '');
+            $global_fb['email']       = !empty($gm['email']) ? $gm['email'] : ($gm['contact_email'] ?? '');
+            $global_fb['phone']       = !empty($gm['phone']) ? $gm['phone'] : ($gm['contact_phone'] ?? '');
+        }
+
+        $ts_map = [];
+        $tsr = $conn->query("SELECT tenant_id, setting_key, setting_value FROM tenant_settings WHERE setting_key IN ('school_name', 'school_address', 'school_email', 'school_phone')");
+        if ($tsr) {
+            while ($trw = $tsr->fetch_assoc()) {
+                $val = trim((string)($trw['setting_value'] ?? ''));
+                if ($val !== '') $ts_map[(int)$trw['tenant_id']][$trw['setting_key']] = $val;
+            }
+        }
+
+        $brs = $conn->query("SELECT id, school_code, school_name, branch_name, address, school_email, email, phone, principal_mobile FROM saas_tenants ORDER BY id ASC");
+        if ($brs) {
+            while ($b = $brs->fetch_assoc()) {
+                $bid = (int)$b['id'];
+                $tfb = $ts_map[$bid] ?? [];
+                $bname = trim((string)($b['school_name'] ?: ($tfb['school_name'] ?? ($bid === 1 ? $global_fb['school_name'] : 'ABSS School'))));
+                $baddr = trim((string)($b['address'] ?: ($tfb['school_address'] ?? ($bid === 1 ? $global_fb['address'] : ''))));
+                $bmail = trim((string)($b['school_email'] ?: $b['email'] ?: ($tfb['school_email'] ?? ($bid === 1 ? $global_fb['email'] : ''))));
+                $bph   = trim((string)($b['phone'] ?: $b['principal_mobile'] ?: ($tfb['school_phone'] ?? ($bid === 1 ? $global_fb['phone'] : ''))));
+                $label = (!empty($b['school_code']) ? $b['school_code'] . ' • ' : '') . $bname . (!empty($b['branch_name']) ? ' (' . $b['branch_name'] . ')' : '');
+                $preview_branches[] = [
+                    'id'      => $bid,
+                    'label'   => $label,
+                    'name'    => $bname,
+                    'address' => $baddr,
+                    'email'   => $bmail,
+                    'mobile'  => $bph,
+                ];
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('marketing_shared preview_branches error: ' . $e->getMessage());
+    }
+    if (empty($preview_branches)) {
+        $preview_branches[] = [
+            'id'      => 1,
+            'label'   => 'ABSS Model School (Default)',
+            'name'    => 'ABSS Model School',
+            'address' => 'Main Road, Gaya, Bihar',
+            'email'   => 'school@abss.in',
+            'mobile'  => '+91 9876543210',
+        ];
+    }
 }
 
 $active_cfg = mk_default_poster_config();
@@ -519,7 +593,16 @@ if (!empty($edit_item['poster_config'])) {
                 </div>
             </div>
 
-            <?php if ($msg): ?><div class="sa-alert sa-alert-success"><?php echo htmlspecialchars($msg); ?></div><?php endif; ?>
+            <?php if ($msg): ?>
+                <div class="sa-alert sa-alert-success" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                    <span><?php echo htmlspecialchars($msg); ?></span>
+                    <?php if (!empty($saved_preview_item)): ?>
+                        <button type="button" class="sa-btn sa-btn-primary sa-btn-sm" onclick='openSaBranchPreview(<?php echo json_encode($saved_preview_item["src"]); ?>, <?php echo json_encode($saved_preview_item["cfg"]); ?>, <?php echo json_encode($saved_preview_item["title"]); ?>)'>
+                            <i class="fas fa-eye"></i> Preview with Branch
+                        </button>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
             <?php if ($err): ?><div class="sa-alert sa-alert-error"><?php echo htmlspecialchars($err); ?></div><?php endif; ?>
 
             <!-- Separate Google Drive Folder Link for This Category -->
@@ -863,6 +946,17 @@ if (!empty($edit_item['poster_config'])) {
                             </div>
 
                             <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <?php if ($mk_type === 'image' && $file_url !== ''):
+                                    $it_cfg = mk_default_poster_config();
+                                    if (!empty($it['poster_config'])) {
+                                        $it_dec = json_decode((string)$it['poster_config'], true);
+                                        if (is_array($it_dec)) $it_cfg = array_merge($it_cfg, $it_dec);
+                                    }
+                                ?>
+                                    <button type="button" class="sa-btn sa-btn-primary sa-btn-sm" onclick='openSaBranchPreview(<?php echo json_encode($file_url); ?>, <?php echo json_encode($it_cfg); ?>, <?php echo json_encode($it["title"]); ?>)'>
+                                        <i class="fas fa-eye"></i> Preview
+                                    </button>
+                                <?php endif; ?>
                                 <a href="?edit=<?php echo (int)$it['id']; ?>" class="sa-btn sa-btn-outline sa-btn-sm"><i class="fas fa-pen"></i> Edit</a>
                                 <?php if ($drv_url !== ''): ?>
                                     <a href="<?php echo htmlspecialchars($drv_url); ?>" target="_blank" rel="noopener noreferrer" class="sa-btn sa-btn-outline sa-btn-sm"><i class="fab fa-google-drive"></i> Drive</a>
@@ -1146,7 +1240,7 @@ if (!empty($edit_item['poster_config'])) {
             }, { passive: true });
             window.addEventListener('touchend', function() { dragging = null; resizing = null; activeStage = null; });
             document.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape') closeBigEditor();
+                if (e.key === 'Escape') { closeBigEditor(); closeSaBranchPreview(); }
             });
 
             if (document.fonts && document.fonts.ready) {
@@ -1155,6 +1249,252 @@ if (!empty($edit_item['poster_config'])) {
             selectPosterField('name');
             syncBadges();
         })();
+    </script>
+
+    <!-- Branch Personalized Poster Preview Modal -->
+    <div id="mkBranchPreviewModal" class="mk-big-modal" onclick="if(event.target === this) closeSaBranchPreview();">
+        <div class="mk-big-box" style="max-width: 980px; height: auto; max-height: 94vh;">
+            <div class="mk-big-head" style="flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <strong id="bpModalTitle" style="font-size:0.98rem; color:#0f172a;"><i class="fas fa-eye" style="color:#7c3aed;"></i> Preview with Branch</strong>
+                    <select id="bpBranchSelect" onchange="renderSaBranchPreview()" style="padding:6px 10px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:0.82rem; font-weight:700; color:#0f172a; background:#f8fafc; max-width:340px;">
+                        <?php foreach ($preview_branches as $idx => $pb): ?>
+                            <option value="<?php echo $idx; ?>"><?php echo htmlspecialchars($pb['label']); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button type="button" onclick="downloadSaBranchPoster()" class="sa-btn sa-btn-primary sa-btn-sm"><i class="fas fa-download"></i> Download PNG</button>
+                    <button type="button" onclick="closeSaBranchPreview()" class="sa-btn sa-btn-outline sa-btn-sm"><i class="fas fa-times"></i> Close</button>
+                </div>
+            </div>
+            <div class="mk-big-body" style="max-height: calc(94vh - 68px); min-height: 360px;">
+                <div id="bpPosterStage" style="position:relative; display:inline-block; max-width:100%; line-height:0;">
+                    <img id="bpModalImg" src="" alt="Branch Preview" style="max-width:100%; max-height:78vh; display:block; border-radius:8px;">
+                    <div id="bpFooterBar" style="position:absolute; left:0; right:0; bottom:0; pointer-events:none; z-index:1; box-sizing:border-box;"></div>
+                    <span id="bpTagName" style="position:absolute; transform:translate(-50%,-50%); white-space:nowrap; pointer-events:none; z-index:2; line-height:1.2;"></span>
+                    <span id="bpTagAddress" style="position:absolute; transform:translate(-50%,-50%); white-space:nowrap; pointer-events:none; z-index:2; line-height:1.2;"></span>
+                    <span id="bpTagEmail" style="position:absolute; transform:translate(-50%,-50%); white-space:nowrap; pointer-events:none; z-index:2; line-height:1.2;"></span>
+                    <span id="bpTagMobile" style="position:absolute; transform:translate(-50%,-50%); white-space:nowrap; pointer-events:none; z-index:2; line-height:1.2;"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var SA_PREVIEW_BRANCHES = <?php echo json_encode($preview_branches); ?>;
+        var _bpState = { src: '', cfg: null, title: '' };
+        var _bpMeasureCtx = document.createElement('canvas').getContext('2d');
+
+        function bpHexToRgba(hex, opPct) {
+            var h = (hex || '#0f172a').replace('#', '');
+            if (h.length !== 6) return 'rgba(15,23,42,0.92)';
+            var r = parseInt(h.substr(0,2), 16), g = parseInt(h.substr(2,2), 16), b = parseInt(h.substr(4,2), 16);
+            return 'rgba(' + r + ',' + g + ',' + b + ',' + (Math.max(15, Math.min(100, opPct !== undefined ? opPct : 92)) / 100) + ')';
+        }
+        function bpFmt(txt, tf) {
+            if (tf === 'uppercase') return txt.toUpperCase();
+            if (tf === 'capitalize') return txt.replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+            return txt;
+        }
+        function bpFitFs(rawTxt, fontFam, fontWt, txtTf, lSpacePx, targetFs, boxW) {
+            var txt = bpFmt(rawTxt, txtTf);
+            var fs = targetFs;
+            var availW = Math.max(10, boxW - (fs * 1.2));
+            _bpMeasureCtx.font = fontWt + ' ' + fs + 'px "' + fontFam + '", sans-serif';
+            var w = _bpMeasureCtx.measureText(txt).width + Math.max(0, txt.length - 1) * lSpacePx;
+            if (w > availW && w > 0) {
+                fs = Math.max(5, fs * (availW / w));
+                _bpMeasureCtx.font = fontWt + ' ' + fs + 'px "' + fontFam + '", sans-serif';
+                w = _bpMeasureCtx.measureText(txt).width + Math.max(0, txt.length - 1) * lSpacePx;
+                availW = Math.max(10, boxW - (fs * 1.2));
+                if (w > availW && w > 0) fs = Math.max(4.5, fs * (availW / w));
+            }
+            return fs;
+        }
+
+        function openSaBranchPreview(src, cfg, title) {
+            _bpState = { src: src, cfg: cfg || {}, title: title || 'Poster' };
+            document.getElementById('bpModalTitle').innerHTML = '<i class="fas fa-eye" style="color:#7c3aed;"></i> ' + (title ? String(title).replace(/[<>&]/g, '') : 'Poster Preview');
+            var img = document.getElementById('bpModalImg');
+            img.onload = function() { renderSaBranchPreview(); };
+            img.src = src;
+            document.getElementById('mkBranchPreviewModal').classList.add('open');
+            renderSaBranchPreview();
+            setTimeout(renderSaBranchPreview, 60);
+        }
+
+        function closeSaBranchPreview() {
+            var m = document.getElementById('mkBranchPreviewModal');
+            if (m) m.classList.remove('open');
+            var img = document.getElementById('bpModalImg');
+            if (img) img.src = '';
+        }
+
+        function renderSaBranchPreview() {
+            var modal = document.getElementById('mkBranchPreviewModal');
+            if (!modal || !modal.classList.contains('open') || !_bpState.cfg) return;
+            var stage = document.getElementById('bpPosterStage');
+            var stageW = stage.clientWidth;
+            if (!stageW) return;
+
+            var selIdx = parseInt(document.getElementById('bpBranchSelect').value || '0', 10);
+            var br = SA_PREVIEW_BRANCHES[selIdx] || SA_PREVIEW_BRANCHES[0] || {};
+            var cfg = _bpState.cfg;
+
+            var fBar = document.getElementById('bpFooterBar');
+            if (cfg.footer_bar) {
+                var ht = Math.max(10, Math.min(42, parseFloat(cfg.footer_bar_height || 22)));
+                var linePx = Math.max(2, Math.round(3.5 * (stageW / 420)));
+                fBar.style.display = 'block';
+                fBar.style.height = ht + '%';
+                fBar.style.background = bpHexToRgba(cfg.footer_bar_color || '#0f172a', cfg.footer_bar_opacity !== undefined ? cfg.footer_bar_opacity : 94);
+                fBar.style.borderTop = linePx + 'px solid ' + (cfg.footer_accent_color || '#facc15');
+            } else {
+                fBar.style.display = 'none';
+            }
+
+            var dFs = cfg.font_size || 18;
+            var fontFam = cfg.font_family || 'Plus Jakarta Sans';
+            var fontWt  = cfg.font_weight || '800';
+            var txtTf   = cfg.text_transform || 'none';
+            var lSpacePx = (cfg.letter_spacing || 0) * (stageW / 420);
+            var stW      = parseFloat(cfg.stroke_width || 0);
+            var stCol    = cfg.stroke_color || '#000000';
+
+            var map = [
+                { id: 'bpTagName',    show: cfg.show_name,    text: br.name || '',    x: cfg.name_x,    y: cfg.name_y,    w: cfg.name_w || 84,    fs: cfg.name_fs || dFs,             col: cfg.name_color || cfg.text_color,    align: cfg.name_align || 'center' },
+                { id: 'bpTagAddress', show: cfg.show_address, text: br.address || '', x: cfg.address_x, y: cfg.address_y, w: cfg.address_w || 84, fs: cfg.address_fs || (dFs * 0.78), col: cfg.address_color || cfg.text_color, align: cfg.address_align || 'center' },
+                { id: 'bpTagEmail',   show: cfg.show_email,   text: br.email || '',   x: cfg.email_x,   y: cfg.email_y,   w: cfg.email_w || 44,   fs: cfg.email_fs || (dFs * 0.82),   col: cfg.email_color || cfg.text_color,   align: cfg.email_align || 'left' },
+                { id: 'bpTagMobile',  show: cfg.show_mobile,  text: br.mobile || '',  x: cfg.mobile_x,  y: cfg.mobile_y,  w: cfg.mobile_w || 36,  fs: cfg.mobile_fs || (dFs * 0.82),  col: cfg.mobile_color || cfg.text_color,  align: cfg.mobile_align || 'right' }
+            ];
+
+            map.forEach(function(m) {
+                var el = document.getElementById(m.id);
+                if (!el) return;
+                if (!m.show || !m.text) { el.style.display = 'none'; return; }
+                var boxW = (Math.max(10, Math.min(98, m.w)) / 100) * stageW;
+                var targetFs = Math.max(5, m.fs * (stageW / 420));
+                var fittedFs = bpFitFs(m.text, fontFam, fontWt, txtTf, lSpacePx, targetFs, boxW);
+
+                el.style.display = 'block';
+                el.textContent = m.text;
+                el.style.left = m.x + '%';
+                el.style.top  = m.y + '%';
+                el.style.width = boxW + 'px';
+                el.style.maxWidth = boxW + 'px';
+                el.style.overflow = 'hidden';
+                el.style.textAlign = m.align;
+                el.style.boxSizing = 'border-box';
+                el.style.fontFamily = '"' + fontFam + '", sans-serif';
+                el.style.fontWeight = fontWt;
+                el.style.textTransform = txtTf;
+                el.style.letterSpacing = lSpacePx + 'px';
+                el.style.color = m.col || '#ffffff';
+                el.style.background = cfg.use_bg ? bpHexToRgba(cfg.bg_color, cfg.bg_opacity) : 'transparent';
+                el.style.textShadow = cfg.text_shadow ? '0 2px 6px rgba(0,0,0,0.65)' : 'none';
+                el.style.webkitTextStroke = stW > 0 ? ((stW * (stageW / 420)) + 'px ' + stCol) : '';
+                el.style.padding = '0.25em 0.55em';
+                el.style.borderRadius = ((cfg.border_radius !== undefined ? cfg.border_radius : 6) * (stageW / 420)) + 'px';
+                el.style.fontSize = fittedFs + 'px';
+            });
+        }
+
+        async function downloadSaBranchPoster() {
+            if (!_bpState.src || !_bpState.cfg) return;
+            if (document.fonts && document.fonts.ready) {
+                try { await document.fonts.ready; } catch (e) {}
+            }
+            var selIdx = parseInt(document.getElementById('bpBranchSelect').value || '0', 10);
+            var br = SA_PREVIEW_BRANCHES[selIdx] || SA_PREVIEW_BRANCHES[0] || {};
+            var cfg = _bpState.cfg;
+
+            var img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onerror = function() { alert('Unable to load poster image for download.'); };
+            img.onload = function() {
+                var canvas = document.createElement('canvas');
+                canvas.width = img.naturalWidth || 1080;
+                canvas.height = img.naturalHeight || 1350;
+                var ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                if (cfg.footer_bar) {
+                    var htPct = Math.max(10, Math.min(42, parseFloat(cfg.footer_bar_height || 22)));
+                    var barH = (htPct / 100) * canvas.height;
+                    var barY = canvas.height - barH;
+                    ctx.fillStyle = bpHexToRgba(cfg.footer_bar_color || '#0f172a', cfg.footer_bar_opacity !== undefined ? cfg.footer_bar_opacity : 94);
+                    ctx.fillRect(0, barY, canvas.width, barH);
+                    var lineH = Math.max(3, Math.round(3.5 * (canvas.width / 420)));
+                    ctx.fillStyle = cfg.footer_accent_color || '#facc15';
+                    ctx.fillRect(0, barY, canvas.width, lineH);
+                }
+
+                var dFs = cfg.font_size || 18;
+                var fontFam = cfg.font_family || 'Plus Jakarta Sans';
+                var fontWt  = cfg.font_weight || '800';
+                var txtTf   = cfg.text_transform || 'none';
+                var rScale  = (cfg.border_radius !== undefined ? cfg.border_radius : 6) * (canvas.width / 420);
+
+                function drawOne(show, rawText, xPct, yPct, wPct, fieldFs, fieldCol, fieldAlign) {
+                    if (!show || !rawText) return;
+                    var fs = Math.max(10, fieldFs * (canvas.width / 420));
+                    var text = bpFmt(rawText, txtTf);
+                    var maxBoxW = (Math.max(10, Math.min(98, wPct || 50)) / 100) * canvas.width;
+                    ctx.font = fontWt + ' ' + fs + 'px "' + fontFam + '", sans-serif';
+                    var mw = ctx.measureText(text).width;
+                    var padX = fs * 0.55;
+                    if ((mw + padX * 2) > maxBoxW && mw > 0) {
+                        fs = Math.max(10, Math.floor(fs * Math.max(0.28, maxBoxW / (mw + padX * 2))));
+                        ctx.font = fontWt + ' ' + fs + 'px "' + fontFam + '", sans-serif';
+                        padX = fs * 0.55;
+                    }
+                    var cx = (xPct / 100) * canvas.width;
+                    var cy = (yPct / 100) * canvas.height;
+                    var padY = fs * 0.38;
+                    if (cfg.use_bg) {
+                        var bw = maxBoxW, bh = fs + padY * 2;
+                        ctx.fillStyle = bpHexToRgba(cfg.bg_color, cfg.bg_opacity);
+                        ctx.beginPath();
+                        if (ctx.roundRect) ctx.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, Math.round(rScale));
+                        else ctx.rect(cx - bw / 2, cy - bh / 2, bw, bh);
+                        ctx.fill();
+                    }
+                    if (cfg.text_shadow) {
+                        ctx.shadowColor = 'rgba(0,0,0,0.65)';
+                        ctx.shadowBlur = Math.max(4, fs * 0.25);
+                        ctx.shadowOffsetY = Math.max(1, fs * 0.08);
+                    } else {
+                        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+                    }
+                    var aln = fieldAlign || 'center';
+                    ctx.textAlign = aln; ctx.textBaseline = 'middle';
+                    var drawX = cx;
+                    if (aln === 'left') drawX = cx - (maxBoxW / 2) + padX;
+                    if (aln === 'right') drawX = cx + (maxBoxW / 2) - padX;
+                    var stW = parseFloat(cfg.stroke_width || 0) * (canvas.width / 420);
+                    if (stW > 0) {
+                        ctx.lineWidth = stW * 2; ctx.strokeStyle = cfg.stroke_color || '#000000'; ctx.lineJoin = 'round';
+                        ctx.strokeText(text, drawX, cy, maxBoxW - padX * 1.5);
+                    }
+                    ctx.fillStyle = fieldCol || cfg.text_color || '#ffffff';
+                    ctx.fillText(text, drawX, cy, maxBoxW - padX * 1.5);
+                }
+
+                drawOne(cfg.show_name, br.name, cfg.name_x, cfg.name_y, cfg.name_w || 84, cfg.name_fs || dFs, cfg.name_color, cfg.name_align);
+                drawOne(cfg.show_address, br.address, cfg.address_x || 50, cfg.address_y || 84, cfg.address_w || 84, cfg.address_fs || (dFs * 0.78), cfg.address_color, cfg.address_align);
+                drawOne(cfg.show_email, br.email, cfg.email_x, cfg.email_y, cfg.email_w || 44, cfg.email_fs || (dFs * 0.82), cfg.email_color, cfg.email_align);
+                drawOne(cfg.show_mobile, br.mobile, cfg.mobile_x, cfg.mobile_y, cfg.mobile_w || 36, cfg.mobile_fs || (dFs * 0.82), cfg.mobile_color, cfg.mobile_align);
+
+                var slug = ((_bpState.title || 'poster') + '-' + (br.name || 'branch')).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                var a = document.createElement('a');
+                a.download = slug + '.png';
+                a.href = canvas.toDataURL('image/png');
+                a.click();
+            };
+            img.src = _bpState.src;
+        }
+        window.addEventListener('resize', renderSaBranchPreview);
     </script>
     <?php endif; ?>
 </body>
