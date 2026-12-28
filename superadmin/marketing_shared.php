@@ -128,39 +128,47 @@ if ($dq) {
     $dq->close();
 }
 
-// Toggle Active Status
+// Toggle Active Status (CSRF protected)
 if (isset($_GET['toggle']) && is_numeric($_GET['toggle'])) {
-    $rid = (int)$_GET['toggle'];
-    $tq = $conn->prepare("UPDATE marketing_resources SET is_active = IF(is_active = 1, 0, 1) WHERE id = ? AND resource_type = ?");
-    if ($tq) {
-        $tq->bind_param("is", $rid, $mk_type);
-        $tq->execute();
-        $tq->close();
-        $msg = "Resource visibility updated.";
+    if (!validate_csrf_token($_GET['token'] ?? '')) {
+        $err = "Security token expired. Please refresh and try again.";
+    } else {
+        $rid = (int)$_GET['toggle'];
+        $tq = $conn->prepare("UPDATE marketing_resources SET is_active = IF(is_active = 1, 0, 1) WHERE id = ? AND resource_type = ?");
+        if ($tq) {
+            $tq->bind_param("is", $rid, $mk_type);
+            $tq->execute();
+            $tq->close();
+            $msg = "Resource visibility updated.";
+        }
     }
 }
 
-// Delete Resource
+// Delete Resource (CSRF protected)
 if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
-    $rid = (int)$_GET['delete'];
-    $fq = $conn->prepare("SELECT file_path FROM marketing_resources WHERE id = ? AND resource_type = ? LIMIT 1");
-    if ($fq) {
-        $fq->bind_param("is", $rid, $mk_type);
-        $fq->execute();
-        if ($fr = $fq->get_result()->fetch_assoc()) {
-            if (!empty($fr['file_path'])) {
-                $abs = __DIR__ . '/../' . ltrim($fr['file_path'], '/');
-                if (is_file($abs)) @unlink($abs);
+    if (!validate_csrf_token($_GET['token'] ?? '')) {
+        $err = "Security token expired. Please refresh and try again.";
+    } else {
+        $rid = (int)$_GET['delete'];
+        $fq = $conn->prepare("SELECT file_path FROM marketing_resources WHERE id = ? AND resource_type = ? LIMIT 1");
+        if ($fq) {
+            $fq->bind_param("is", $rid, $mk_type);
+            $fq->execute();
+            if ($fr = $fq->get_result()->fetch_assoc()) {
+                if (!empty($fr['file_path'])) {
+                    $abs = __DIR__ . '/../' . ltrim($fr['file_path'], '/');
+                    if (is_file($abs)) @unlink($abs);
+                }
             }
+            $fq->close();
         }
-        $fq->close();
-    }
-    $del = $conn->prepare("DELETE FROM marketing_resources WHERE id = ? AND resource_type = ?");
-    if ($del) {
-        $del->bind_param("is", $rid, $mk_type);
-        $del->execute();
-        $del->close();
-        $msg = "Resource deleted successfully.";
+        $del = $conn->prepare("DELETE FROM marketing_resources WHERE id = ? AND resource_type = ?");
+        if ($del) {
+            $del->bind_param("is", $rid, $mk_type);
+            $del->execute();
+            $del->close();
+            $msg = "Resource deleted successfully.";
+        }
     }
 }
 
@@ -204,7 +212,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_marketing_resour
             ];
             $allowed = $allowed_map[$mk_type];
             $max_bytes = ($mk_type === 'image') ? (15 * 1024 * 1024) : (60 * 1024 * 1024);
-            if (in_array($ext, $allowed, true) && $_FILES['resource_file']['size'] <= $max_bytes) {
+            $mime_ok = true;
+            if (function_exists('finfo_open')) {
+                $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+                if ($finfo) {
+                    $mime = (string)@finfo_file($finfo, $_FILES['resource_file']['tmp_name']);
+                    finfo_close($finfo);
+                    if (preg_match('/^(text\/x-php|application\/x-php|application\/x-httpd-php|application\/x-executable|application\/x-sh)/i', $mime)) {
+                        $mime_ok = false;
+                    }
+                    if ($mk_type === 'image' && $mime !== '' && stripos($mime, 'image/') !== 0) {
+                        $mime_ok = false;
+                    }
+                    if ($mk_type === 'video' && $mime !== '' && stripos($mime, 'video/') !== 0 && $mime !== 'application/octet-stream') {
+                        $mime_ok = false;
+                    }
+                    if ($mk_type === 'audio' && $mime !== '' && stripos($mime, 'audio/') !== 0 && $mime !== 'application/octet-stream' && $mime !== 'video/mp4') {
+                        $mime_ok = false;
+                    }
+                }
+            }
+            if ($mime_ok && in_array($ext, $allowed, true) && $_FILES['resource_file']['size'] <= $max_bytes) {
                 $fname = 'mk_' . $mk_type . '_' . time() . '_' . random_int(100, 999) . '.' . $ext;
                 if (move_uploaded_file($_FILES['resource_file']['tmp_name'], $upload_dir . $fname)) {
                     if ($old_file_path !== '') {
@@ -963,8 +991,8 @@ if (!empty($edit_item['poster_config'])) {
                                 <?php elseif ($file_url !== ''): ?>
                                     <a href="<?php echo htmlspecialchars($file_url); ?>" target="_blank" class="sa-btn sa-btn-outline sa-btn-sm">Open</a>
                                 <?php endif; ?>
-                                <a href="?toggle=<?php echo (int)$it['id']; ?>" class="sa-btn sa-btn-outline sa-btn-sm"><?php echo !empty($it['is_active']) ? 'Hide' : 'Show'; ?></a>
-                                <a href="?delete=<?php echo (int)$it['id']; ?>" onclick="return confirm('Delete this marketing resource?');" style="padding:5px 10px; border-radius:8px; background:#fee2e2; color:#dc2626; font-size:0.76rem; font-weight:800; text-decoration:none;">Delete</a>
+                                <a href="?toggle=<?php echo (int)$it['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="sa-btn sa-btn-outline sa-btn-sm"><?php echo !empty($it['is_active']) ? 'Hide' : 'Show'; ?></a>
+                                <a href="?delete=<?php echo (int)$it['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" onclick="return confirm('Delete this marketing resource?');" style="padding:5px 10px; border-radius:8px; background:#fee2e2; color:#dc2626; font-size:0.76rem; font-weight:800; text-decoration:none;">Delete</a>
                             </div>
                         </div>
                     <?php endforeach; endif; ?>

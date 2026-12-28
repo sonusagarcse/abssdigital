@@ -10,7 +10,7 @@
 </IfModule>
 
 # Protect sensitive files
-<FilesMatch "(^\.env|^\.gitignore|^\.htaccess|^README\.md|\.log$|setup\.php$)">
+<FilesMatch "(^\.env|^\.gitignore|^\.htaccess|^README\.md|^error_log$|\.log$|\.sql$|setup\.php$)">
     Require all denied
 </FilesMatch>
 

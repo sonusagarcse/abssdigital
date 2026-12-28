@@ -128,7 +128,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_blog'])) {
 
             if (empty($excerpt)) {
                 $plain = trim(preg_replace('/\s+/', ' ', strip_tags($content)));
-                $excerpt = mb_substr($plain, 0, 180) . (mb_strlen($plain) > 180 ? '...' : '');
+                $p_len = function_exists('mb_strlen') ? mb_strlen($plain, 'UTF-8') : strlen($plain);
+                $excerpt = (function_exists('mb_substr') ? mb_substr($plain, 0, 180, 'UTF-8') : substr($plain, 0, 180)) . ($p_len > 180 ? '...' : '');
             }
 
             // Handle Featured Image Upload
@@ -201,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_blog'])) {
 }
 
 // 2. Handle Status Toggle
-if (isset($_GET['toggle_status'])) {
+if (isset($_GET['toggle_status']) && validate_csrf_token($_GET['token'] ?? '')) {
     $tid = (int)$_GET['toggle_status'];
     $stmt = $conn->prepare("UPDATE blogs SET status = IF(status='published','draft','published'), published_at = IF(status='draft' AND published_at IS NULL, NOW(), published_at) WHERE id = ?");
     $stmt->bind_param("i", $tid);
@@ -212,7 +213,7 @@ if (isset($_GET['toggle_status'])) {
 }
 
 // 3. Handle Delete
-if (isset($_GET['delete'])) {
+if (isset($_GET['delete']) && validate_csrf_token($_GET['token'] ?? '')) {
     $did = (int)$_GET['delete'];
     $stmt = $conn->prepare("SELECT title, featured_image FROM blogs WHERE id = ?");
     $stmt->bind_param("i", $did);
@@ -557,7 +558,7 @@ $blog_ad_title = $site_settings['blog_ad_title'] ?? 'Admissions Open 2026-27';
                                         <?php endif; ?>
                                     </td>
                                     <td class="col-status">
-                                        <a href="?toggle_status=<?php echo $p['id']; ?>" class="status-pill <?php echo $p['status'] === 'published' ? 'status-published' : 'status-draft'; ?>" title="Click to toggle visibility">
+                                        <a href="?toggle_status=<?php echo $p['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="status-pill <?php echo $p['status'] === 'published' ? 'status-published' : 'status-draft'; ?>" title="Click to toggle visibility">
                                             <i class="fas <?php echo $p['status'] === 'published' ? 'fa-check-circle' : 'fa-clock'; ?>"></i>
                                             <?php echo ucfirst($p['status']); ?>
                                         </a>
@@ -569,7 +570,7 @@ $blog_ad_title = $site_settings['blog_ad_title'] ?? 'Admissions Open 2026-27';
                                         <div style="display:inline-flex; gap:6px; align-items:center; justify-content:flex-end;">
                                             <a href="<?php echo $base_app_url; ?>/blog/<?php echo urlencode($p['slug']); ?>" target="_blank" class="action-icon-btn" style="background:#e0f2fe; color:#0284c7;" title="View Live"><i class="fas fa-eye"></i></a>
                                             <a href="blogs.php?edit=<?php echo $p['id']; ?>" class="action-icon-btn" style="background:#eff6ff; color:#2563eb;" title="Edit Article"><i class="fas fa-edit"></i></a>
-                                            <a href="?delete=<?php echo $p['id']; ?>" class="action-icon-btn" style="background:#fef2f2; color:#dc2626;" onclick="return confirm('Delete this blog article permanently?')" title="Delete"><i class="fas fa-trash"></i></a>
+                                            <a href="?delete=<?php echo $p['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="action-icon-btn" style="background:#fef2f2; color:#dc2626;" onclick="return confirm('Delete this blog article permanently?')" title="Delete"><i class="fas fa-trash"></i></a>
                                         </div>
                                     </td>
                                 </tr>

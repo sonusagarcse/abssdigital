@@ -242,7 +242,19 @@ if ($manage_id > 0) {
     $managed_exam = $st->get_result()->fetch_assoc();
     $st->close();
     if ($managed_exam) {
-        $managed_questions = $conn->query("SELECT * FROM online_exam_questions WHERE exam_id = $manage_id ORDER BY sort_order ASC, id ASC")->fetch_all(MYSQLI_ASSOC);
+        $managed_questions = [];
+        $mq_stmt = $conn->prepare("SELECT * FROM online_exam_questions WHERE exam_id = ? ORDER BY sort_order ASC, id ASC");
+        if ($mq_stmt) {
+            $mq_stmt->bind_param('i', $manage_id);
+            $mq_stmt->execute();
+            $mq_res = $mq_stmt->get_result();
+            if ($mq_res) {
+                while ($mq_row = $mq_res->fetch_assoc()) {
+                    $managed_questions[] = $mq_row;
+                }
+            }
+            $mq_stmt->close();
+        }
         if (isset($_GET['edit_q'])) {
             $eq_id = (int)$_GET['edit_q'];
             foreach ($managed_questions as $mq) {

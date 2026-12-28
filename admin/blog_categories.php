@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_category'])) {
 }
 
 // Delete Category
-if (isset($_GET['delete'])) {
+if (isset($_GET['delete']) && validate_csrf_token($_GET['token'] ?? '')) {
     $did = (int)$_GET['delete'];
     $stmt = $conn->prepare("DELETE FROM blog_categories WHERE id = ?");
     $stmt->bind_param("i", $did);
@@ -210,7 +210,7 @@ if ($res) {
                                 </td>
                                 <td style="padding:12px 10px; text-align:right; white-space:nowrap;">
                                     <a href="blog_categories?edit=<?php echo $c['id']; ?>" style="color:#2563eb; font-weight:700; font-size:0.85rem; text-decoration:none; margin-right:12px;"><i class="fas fa-edit"></i> Edit</a>
-                                    <a href="?delete=<?php echo $c['id']; ?>" style="color:#dc2626; font-weight:700; font-size:0.85rem; text-decoration:none;" onclick="return confirm('Delete this category?')"><i class="fas fa-trash"></i></a>
+                                    <a href="?delete=<?php echo $c['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" style="color:#dc2626; font-weight:700; font-size:0.85rem; text-decoration:none;" onclick="return confirm('Delete this category?')"><i class="fas fa-trash"></i></a>
                                 </td>
                             </tr>
                             <?php endforeach; ?>

@@ -81,7 +81,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_notice'])) {
 }
 
 // Handle Delete
-if (isset($_GET['delete'])) {
+if (isset($_GET['delete']) && validate_csrf_token($_GET['token'] ?? '')) {
     $id = (int)$_GET['delete'];
     
     // Fetch details before delete for activity logging (tenant-scoped)
@@ -151,7 +151,7 @@ $notices = $conn->query("SELECT * FROM notices WHERE COALESCE(tenant_id, 1) = $t
                     </span>
                     <div>
                         <button style="background:none; border:none; color:var(--portal-blue); cursor:pointer; font-weight:700; font-size:0.9rem; margin-right:15px;" onclick='editNotice(<?php echo json_encode($row); ?>)'>Edit</button>
-                        <a href="?delete=<?php echo $row['id']; ?>" style="color:#d32f2f; font-weight:700; font-size:0.9rem; text-decoration:none;" onclick="return confirm('Delete this notice?')">Delete</a>
+                        <a href="?delete=<?php echo $row['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" style="color:#d32f2f; font-weight:700; font-size:0.9rem; text-decoration:none;" onclick="return confirm('Delete this notice?')">Delete</a>
                     </div>
                 </div>
             </div>

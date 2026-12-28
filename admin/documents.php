@@ -7,7 +7,7 @@ $msg = '';
 $err = '';
 
 // Handle Delete
-if (isset($_GET['delete'])) {
+if (isset($_GET['delete']) && validate_csrf_token($_GET['token'] ?? '')) {
     $id = (int)$_GET['delete'];
     if ($conn->query("DELETE FROM document_types WHERE id = $id AND COALESCE(tenant_id, 1) = $tid_doc")) {
         $msg = "Document type deleted.";
@@ -119,7 +119,7 @@ $docs = $conn->query("SELECT * FROM document_types WHERE COALESCE(tenant_id, 1) 
                             <button class="btn btn-sm btn-outline-primary" style="border:none; color:var(--portal-blue);" onclick='editDoc(<?php echo json_encode($row); ?>)'>
                                 <i class="fas fa-edit"></i>
                             </button>
-                            <a href="?delete=<?php echo $row['id']; ?>" class="btn btn-sm btn-outline-danger" style="border:none; color:#d32f2f;" onclick="return confirm('Delete this document type? This will not delete previously uploaded files.')">
+                            <a href="?delete=<?php echo $row['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="btn btn-sm btn-outline-danger" style="border:none; color:#d32f2f;" onclick="return confirm('Delete this document type? This will not delete previously uploaded files.')">
                                 <i class="fas fa-trash"></i>
                             </a>
                         </td>

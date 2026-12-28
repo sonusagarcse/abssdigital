@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_pyq'])) {
 }
 
 // 2. Toggle Status
-if (isset($_GET['toggle_status'])) {
+if (isset($_GET['toggle_status']) && validate_csrf_token($_GET['token'] ?? '')) {
     $tid = (int)$_GET['toggle_status'];
     $stmt = $conn->prepare("UPDATE pyqs SET status = IF(status='active','inactive','active') WHERE id = ?");
     $stmt->bind_param("i", $tid);
@@ -106,7 +106,7 @@ if (isset($_GET['toggle_status'])) {
 }
 
 // 3. Delete PYQ
-if (isset($_GET['delete'])) {
+if (isset($_GET['delete']) && validate_csrf_token($_GET['token'] ?? '')) {
     $did = (int)$_GET['delete'];
     $stmt = $conn->prepare("SELECT title, file_path FROM pyqs WHERE id = ?");
     $stmt->bind_param("i", $did);
@@ -413,14 +413,14 @@ $base_app_url = defined('APP_URL') ? rtrim(APP_URL, '/') : '/abss';
                                     </td>
                                     <td style="padding:12px 10px; font-weight:800; color:#334155;"><?php echo number_format((int)$p['downloads']); ?></td>
                                     <td style="padding:12px 10px;">
-                                        <a href="?toggle_status=<?php echo $p['id']; ?>" style="text-decoration:none; font-size:0.75rem; font-weight:800; padding:4px 10px; border-radius:50px; <?php echo $p['status'] === 'active' ? 'background:#dcfce7; color:#15803d;' : 'background:#f1f5f9; color:#64748b;'; ?>">
+                                        <a href="?toggle_status=<?php echo $p['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" style="text-decoration:none; font-size:0.75rem; font-weight:800; padding:4px 10px; border-radius:50px; <?php echo $p['status'] === 'active' ? 'background:#dcfce7; color:#15803d;' : 'background:#f1f5f9; color:#64748b;'; ?>">
                                             <?php echo ucfirst($p['status']); ?>
                                         </a>
                                     </td>
                                     <td style="padding:12px 10px; text-align:right; white-space:nowrap;">
                                         <a href="../pyq/download?id=<?php echo $p['id']; ?>&admin_preview=1" target="_blank" style="color:#0284c7; font-weight:700; margin-right:10px; text-decoration:none;" title="Download File"><i class="fas fa-download"></i></a>
                                         <a href="pyqs?edit=<?php echo $p['id']; ?>" style="color:#2563eb; font-weight:700; margin-right:10px; text-decoration:none;" title="Edit"><i class="fas fa-edit"></i></a>
-                                        <a href="?delete=<?php echo $p['id']; ?>" style="color:#dc2626; font-weight:700; text-decoration:none;" onclick="return confirm('Delete this PYQ paper permanently?')" title="Delete"><i class="fas fa-trash"></i></a>
+                                        <a href="?delete=<?php echo $p['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" style="color:#dc2626; font-weight:700; text-decoration:none;" onclick="return confirm('Delete this PYQ paper permanently?')" title="Delete"><i class="fas fa-trash"></i></a>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>

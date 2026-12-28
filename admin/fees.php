@@ -457,7 +457,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['add_daily_expense'])) 
 }
 
 // Handle Delete Daily Expense GET Request
-if (isset($_GET['delete_expense_id'])) {
+if (isset($_GET['delete_expense_id']) && validate_csrf_token($_GET['token'] ?? '')) {
     $exp_id = (int)$_GET['delete_expense_id'];
     $chk = $conn->query("SELECT student_id, item_name, amount FROM student_expenses WHERE id = $exp_id AND status = 'unbilled'");
     if ($chk && $chk->num_rows > 0) {
@@ -2069,7 +2069,7 @@ if (!empty($settings['tuition_modes'])) {
                                                     <?php else: ?>
                                                         <div style="display:flex; align-items:center; gap:6px;">
                                                             <span class="status-badge status-unpaid" style="background:#fef3c7; color:#b45309;"><i class="fas fa-clock"></i> Unbilled</span>
-                                                            <a href="fees.php?delete_expense_id=<?php echo $exp['id']; ?>" class="btn-quick-collect btn-action-delete" style="padding:3px 8px;" onclick="return confirm('Delete this unbilled expense?');" title="Delete Expense">
+                                                            <a href="fees.php?delete_expense_id=<?php echo $exp['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="btn-quick-collect btn-action-delete" style="padding:3px 8px;" onclick="return confirm('Delete this unbilled expense?');" title="Delete Expense">
                                                                 <i class="fas fa-trash-alt"></i>
                                                             </a>
                                                         </div>

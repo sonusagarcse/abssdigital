@@ -5,9 +5,9 @@
 if (php_sapi_name() !== 'cli') {
     require_once __DIR__ . '/config/db.php';
     $settings = getAllSettings();
-    $cron_token = $settings['cron_security_token'] ?? 'abss_secure_cron_token_2026';
-    
-    if (!isset($_GET['token']) || $_GET['token'] !== $cron_token) {
+    $cron_token = trim((string)($settings['cron_security_token'] ?? ($_ENV['CRON_SECURITY_TOKEN'] ?? getenv('CRON_SECURITY_TOKEN') ?: '')));
+
+    if ($cron_token === '' || !isset($_GET['token']) || !hash_equals($cron_token, (string)$_GET['token'])) {
         header('HTTP/1.0 403 Forbidden');
         echo "Access Denied: Invalid Security Token.";
         exit();

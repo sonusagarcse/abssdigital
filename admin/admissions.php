@@ -18,7 +18,8 @@ if (isset($_POST['update_status']) && isset($_POST['admission_id'])) {
             // Fetch admission details
             $res = $conn->query("SELECT * FROM admissions WHERE id = $id AND COALESCE(tenant_id, 1) = $tid_adm");
             if ($row = $res->fetch_assoc()) {
-                $name = mb_strtoupper(trim($row['student_name']), 'UTF-8');
+                $raw_adm_name = trim($row['student_name']);
+                $name = function_exists('mb_strtoupper') ? mb_strtoupper($raw_adm_name, 'UTF-8') : strtoupper($raw_adm_name);
                 $parent = $row['parent_name'];
                 $phone = $row['phone'];
                 $school = $row['target_program'];
@@ -43,7 +44,7 @@ if (isset($_POST['update_status']) && isset($_POST['admission_id'])) {
 }
 
 // Handle Delete
-if (isset($_GET['delete'])) {
+if (isset($_GET['delete']) && validate_csrf_token($_GET['token'] ?? '')) {
     $id = (int)$_GET['delete'];
     $conn->query("DELETE FROM admissions WHERE id = $id AND COALESCE(tenant_id, 1) = $tid_adm");
     header("Location: admissions.php");
@@ -139,7 +140,7 @@ $admissions = $conn->query("SELECT * FROM admissions WHERE COALESCE(tenant_id, 1
                                     <button type="submit" name="update_status" class="btn-update">Update</button>
                                 </form>
                                 <a onclick='openModal(<?php echo json_encode($row); ?>)' class="view-btn">VIEW</a>
-                                <a href="?delete=<?php echo $row['id']; ?>" class="delete-btn" onclick="return confirm('Delete this application?')">DEL</a>
+                                <a href="?delete=<?php echo $row['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="delete-btn" onclick="return confirm('Delete this application?')">DEL</a>
                             </td>
                         </tr>
                         <?php endwhile; ?>

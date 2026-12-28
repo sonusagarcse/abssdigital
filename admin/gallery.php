@@ -112,7 +112,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['add_youtube_video'])) 
 }
 
 // 3. Handle Photo Delete
-if (isset($_GET['delete_photo'])) {
+if (isset($_GET['delete_photo']) && validate_csrf_token($_GET['token'] ?? '')) {
     $id = (int)$_GET['delete_photo'];
     $photo = $conn->query("SELECT image_path FROM gallery WHERE id = $id")->fetch_assoc();
     if ($photo) {
@@ -126,7 +126,7 @@ if (isset($_GET['delete_photo'])) {
 }
 
 // 4. Handle Video Delete
-if (isset($_GET['delete_video'])) {
+if (isset($_GET['delete_video']) && validate_csrf_token($_GET['token'] ?? '')) {
     $id = (int)$_GET['delete_video'];
     $conn->query("DELETE FROM youtube_videos WHERE id = $id");
     header("Location: gallery.php?tab=videos&msg=" . urlencode("Video removed from portal."));
@@ -134,7 +134,7 @@ if (isset($_GET['delete_video'])) {
 }
 
 // 5. Handle Video Status Toggle
-if (isset($_GET['toggle_video'])) {
+if (isset($_GET['toggle_video']) && validate_csrf_token($_GET['token'] ?? '')) {
     $id = (int)$_GET['toggle_video'];
     $conn->query("UPDATE youtube_videos SET status = IF(status = 1, 0, 1) WHERE id = $id");
     header("Location: gallery.php?tab=videos&msg=" . urlencode("Video visibility updated."));
@@ -389,7 +389,7 @@ $total_videos = $videos ? $videos->num_rows : 0;
                                 <p style="margin-top:6px;"><?php echo htmlspecialchars($row['caption']); ?></p>
                                 <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
                                     <small style="color:#94a3b8;"><?php echo date('d M Y', strtotime($row['created_at'])); ?></small>
-                                    <a href="?delete_photo=<?php echo $row['id']; ?>" style="color:#ef4444; font-weight:800; font-size:0.78rem; text-decoration:none;" onclick="return confirm('Delete this image?')">
+                                    <a href="?delete_photo=<?php echo $row['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" style="color:#ef4444; font-weight:800; font-size:0.78rem; text-decoration:none;" onclick="return confirm('Delete this image?')">
                                         <i class="fas fa-trash"></i> Delete
                                     </a>
                                 </div>
@@ -476,10 +476,10 @@ $total_videos = $videos ? $videos->num_rows : 0;
                                         <i class="fas fa-play"></i> Watch
                                     </button>
                                     <div style="display:flex; gap:10px;">
-                                        <a href="?tab=videos&toggle_video=<?php echo $v['id']; ?>" style="color:#64748b; font-weight:800; font-size:0.78rem; text-decoration:none;">
+                                        <a href="?tab=videos&toggle_video=<?php echo $v['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" style="color:#64748b; font-weight:800; font-size:0.78rem; text-decoration:none;">
                                             <?php echo $v['status'] == 1 ? 'Hide' : 'Show'; ?>
                                         </a>
-                                        <a href="?tab=videos&delete_video=<?php echo $v['id']; ?>" style="color:#ef4444; font-weight:800; font-size:0.78rem; text-decoration:none;" onclick="return confirm('Remove this video?')">
+                                        <a href="?tab=videos&delete_video=<?php echo $v['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" style="color:#ef4444; font-weight:800; font-size:0.78rem; text-decoration:none;" onclick="return confirm('Remove this video?')">
                                             <i class="fas fa-trash"></i> Delete
                                         </a>
                                     </div>

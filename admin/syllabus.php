@@ -56,7 +56,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_syllabus'])) {
         // Fallback UTF-8 sanitization
         array_walk_recursive($formatted_subjects, function (&$item) {
             if (is_string($item)) {
-                $item = mb_convert_encoding($item, 'UTF-8', 'UTF-8');
+                $item = function_exists('mb_convert_encoding') ? mb_convert_encoding($item, 'UTF-8', 'UTF-8') : (@iconv('UTF-8', 'UTF-8//IGNORE', $item) ?: $item);
             }
         });
         $subjects_json = json_encode($formatted_subjects, JSON_UNESCAPED_UNICODE);

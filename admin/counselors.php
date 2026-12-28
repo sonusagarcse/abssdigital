@@ -130,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ----------------------------------------------------
 // 2. Handle GET Actions (Toggle Status, Delete)
 // ----------------------------------------------------
-if (isset($_GET['toggle_status'])) {
+if (isset($_GET['toggle_status']) && validate_csrf_token($_GET['token'] ?? '')) {
     $cid = (int)$_GET['toggle_status'];
     $target_status = $_GET['status'] === 'active' ? 'active' : 'inactive';
     if ($cid > 0) {
@@ -146,7 +146,7 @@ if (isset($_GET['toggle_status'])) {
     }
 }
 
-if (isset($_GET['delete_counselor'])) {
+if (isset($_GET['delete_counselor']) && validate_csrf_token($_GET['token'] ?? '')) {
     $cid = (int)$_GET['delete_counselor'];
     if ($cid > 0) {
         $tid_c = function_exists('current_tenant_id') ? current_tenant_id() : 1;
@@ -684,15 +684,15 @@ if (!is_array($default_modules)) $default_modules = ['inquiries', 'admissions', 
                                                 <i class="fas fa-edit"></i> Edit Access
                                             </button>
                                             <?php if ($c['status'] === 'active'): ?>
-                                                <a href="counselors.php?toggle_status=<?php echo $c['id']; ?>&status=inactive" class="btn-portal btn-secondary btn-sm" title="Deactivate counselor" onclick="return confirm('Deactivate this counselor account?')">
+                                                <a href="counselors.php?toggle_status=<?php echo $c['id']; ?>&status=inactive&token=<?php echo urlencode(get_csrf_token()); ?>" class="btn-portal btn-secondary btn-sm" title="Deactivate counselor" onclick="return confirm('Deactivate this counselor account?')">
                                                     <i class="fas fa-pause"></i>
                                                 </a>
                                             <?php else: ?>
-                                                <a href="counselors.php?toggle_status=<?php echo $c['id']; ?>&status=active" class="btn-portal btn-primary btn-sm" title="Activate counselor">
+                                                <a href="counselors.php?toggle_status=<?php echo $c['id']; ?>&status=active&token=<?php echo urlencode(get_csrf_token()); ?>" class="btn-portal btn-primary btn-sm" title="Activate counselor">
                                                     <i class="fas fa-play"></i>
                                                 </a>
                                             <?php endif; ?>
-                                            <a href="counselors.php?delete_counselor=<?php echo $c['id']; ?>" class="btn-portal btn-danger btn-sm" title="Delete counselor" onclick="return confirm('Permanently remove this counselor?')">
+                                            <a href="counselors.php?delete_counselor=<?php echo $c['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="btn-portal btn-danger btn-sm" title="Delete counselor" onclick="return confirm('Permanently remove this counselor?')">
                                                 <i class="fas fa-trash-alt"></i>
                                             </a>
                                         </td>

@@ -120,7 +120,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['save_parent'])) {
 
 $tid_p = function_exists('current_tenant_id') ? current_tenant_id() : 1;
 // Handle Delete Parent
-if (isset($_GET['delete'])) {
+if (isset($_GET['delete']) && validate_csrf_token($_GET['token'] ?? '')) {
     $id = (int)$_GET['delete'];
     
     $p_stmt = $conn->query("SELECT parent_name, email FROM parents WHERE id = $id AND COALESCE(tenant_id, 1) = $tid_p");
@@ -712,7 +712,7 @@ $parent_portal_url = "$base_app_url/parent/login.php";
                                             </button>
 
                                             <!-- Delete Account -->
-                                            <a href="parents.php?delete=<?php echo (int)$row['id']; ?>" 
+                                            <a href="parents.php?delete=<?php echo (int)$row['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" 
                                                class="act-btn act-btn-del" 
                                                title="Delete Parent Account"
                                                onclick="return confirm('Are you sure you want to delete account for <?php echo addslashes((string)($row['parent_name'] ?? 'Parent')); ?>? Students will be unlinked but not deleted.')">

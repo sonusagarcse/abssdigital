@@ -32,7 +32,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_FILES['photo'])) {
 }
 
 // Handle Delete
-if (isset($_GET['delete'])) {
+if (isset($_GET['delete']) && validate_csrf_token($_GET['token'] ?? '')) {
     $id = (int)$_GET['delete'];
     $photo = $conn->query("SELECT image_path FROM achievers WHERE id = $id AND COALESCE(tenant_id, 1) = $tid_ach")->fetch_assoc();
     if ($photo) {
@@ -163,7 +163,7 @@ $achievers = $conn->query("SELECT * FROM achievers WHERE COALESCE(tenant_id, 1) 
                             <p><?php echo htmlspecialchars($row['batch_year']); ?></p>
                             <div class="action-row">
                                 <span class="badge"><?php echo htmlspecialchars($row['target_school']); ?></span>
-                                <a href="?delete=<?php echo $row['id']; ?>" class="delete-btn" onclick="return confirm('Delete this achiever?')">DELETE</a>
+                                <a href="?delete=<?php echo $row['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="delete-btn" onclick="return confirm('Delete this achiever?')">DELETE</a>
                             </div>
                         </div>
                     </div>

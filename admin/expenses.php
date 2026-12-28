@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_expense'])) {
 }
 
 // Handle Delete Unbilled Expense
-if (isset($_GET['delete'])) {
+if (isset($_GET['delete']) && validate_csrf_token($_GET['token'] ?? '')) {
     $exp_id = (int)$_GET['delete'];
     // Fetch student_id first to trigger rebuild
     $chk = $conn->query("SELECT student_id FROM student_expenses WHERE id = $exp_id AND status = 'unbilled'");
@@ -163,7 +163,7 @@ $expenses_res = $conn->query("
                                 <td><span class="status-badge status-<?php echo $row['status']; ?>"><?php echo $row['status']; ?></span></td>
                                 <td>
                                     <?php if($row['status'] == 'unbilled'): ?>
-                                        <a href="?delete=<?php echo $row['id']; ?>" class="btn btn-sm btn-outline-danger" style="border:none; color:#d32f2f; padding:5px 10px; background:#feeef2; border-radius:8px;" onclick="return confirm('Delete this unbilled expense?');"><i class="fas fa-trash"></i></a>
+                                        <a href="?delete=<?php echo $row['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="btn btn-sm btn-outline-danger" style="border:none; color:#d32f2f; padding:5px 10px; background:#feeef2; border-radius:8px;" onclick="return confirm('Delete this unbilled expense?');"><i class="fas fa-trash"></i></a>
                                     <?php else: ?>
                                         <small style="color:#9aa5ce;"><i class="fas fa-lock"></i></small>
                                     <?php endif; ?>

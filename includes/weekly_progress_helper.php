@@ -134,7 +134,8 @@ if (!function_exists('save_weekly_progress_entry')) {
         // Notify Parent in Portal
         $parent_id = (int)($st['parent_id'] ?? 0);
         if ($parent_id > 0 && function_exists('create_portal_notification')) {
-            $notif_msg = "Weekly academic progress uploaded for " . $st['name'] . ($parent_task ? ". New Parent Task: " . mb_strimwidth($parent_task, 0, 90, '...') : ".");
+            $pt_short = $parent_task ? (function_exists('mb_strimwidth') ? mb_strimwidth($parent_task, 0, 90, '...') : (strlen($parent_task) > 90 ? substr($parent_task, 0, 87) . '...' : $parent_task)) : '';
+            $notif_msg = "Weekly academic progress uploaded for " . $st['name'] . ($parent_task ? ". New Parent Task: " . $pt_short : ".");
             create_portal_notification(
                 'result',
                 "Weekly Progress & Task: " . $st['name'],

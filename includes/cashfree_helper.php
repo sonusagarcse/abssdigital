@@ -29,7 +29,8 @@ if (!function_exists('cashfree_create_order')) {
         // Cashfree Production strictly requires https:// in order_meta.return_url
         if (strtolower($env) === 'production' && stripos($return_url, 'http://') === 0) {
             if (stripos($return_url, 'http://localhost/abss') === 0) {
-                $return_url = str_ireplace('http://localhost/abss', 'https://abss.lkvmbihar.in', $return_url);
+                $live_origin = defined('APP_URL') ? rtrim(APP_URL, '/') : 'https://abssdigital.lkvmbihar.in';
+                $return_url = str_ireplace('http://localhost/abss', $live_origin, $return_url);
             } else {
                 $return_url = preg_replace('/^http:\/\//i', 'https://', $return_url);
             }

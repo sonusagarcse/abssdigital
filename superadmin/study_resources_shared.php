@@ -17,34 +17,47 @@ if (!is_dir($upload_dir)) {
     @mkdir($upload_dir, 0755, true);
 }
 
-// Toggle Active Status
+// Toggle Active Status (CSRF protected)
 if (isset($_GET['toggle']) && is_numeric($_GET['toggle'])) {
-    $rid = (int)$_GET['toggle'];
-    $conn->query("UPDATE study_resources SET is_active = IF(is_active = 1, 0, 1) WHERE id = $rid");
-    $msg = "Resource visibility updated.";
+    if (!validate_csrf_token($_GET['token'] ?? '')) {
+        $err = "Security token expired. Please refresh and try again.";
+    } else {
+        $rid = (int)$_GET['toggle'];
+        $tq = $conn->prepare("UPDATE study_resources SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?");
+        if ($tq) {
+            $tq->bind_param("i", $rid);
+            $tq->execute();
+            $tq->close();
+            $msg = "Resource visibility updated.";
+        }
+    }
 }
 
-// Delete Resource
+// Delete Resource (CSRF protected)
 if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
-    $rid = (int)$_GET['delete'];
-    $fq = $conn->prepare("SELECT file_path FROM study_resources WHERE id = ? LIMIT 1");
-    if ($fq) {
-        $fq->bind_param("i", $rid);
-        $fq->execute();
-        if ($fr = $fq->get_result()->fetch_assoc()) {
-            if (!empty($fr['file_path'])) {
-                $abs = __DIR__ . '/../' . ltrim($fr['file_path'], '/');
-                if (is_file($abs)) @unlink($abs);
+    if (!validate_csrf_token($_GET['token'] ?? '')) {
+        $err = "Security token expired. Please refresh and try again.";
+    } else {
+        $rid = (int)$_GET['delete'];
+        $fq = $conn->prepare("SELECT file_path FROM study_resources WHERE id = ? LIMIT 1");
+        if ($fq) {
+            $fq->bind_param("i", $rid);
+            $fq->execute();
+            if ($fr = $fq->get_result()->fetch_assoc()) {
+                if (!empty($fr['file_path'])) {
+                    $abs = __DIR__ . '/../' . ltrim($fr['file_path'], '/');
+                    if (is_file($abs)) @unlink($abs);
+                }
             }
+            $fq->close();
         }
-        $fq->close();
-    }
-    $del = $conn->prepare("DELETE FROM study_resources WHERE id = ?");
-    if ($del) {
-        $del->bind_param("i", $rid);
-        $del->execute();
-        $del->close();
-        $msg = "Resource deleted successfully.";
+        $del = $conn->prepare("DELETE FROM study_resources WHERE id = ?");
+        if ($del) {
+            $del->bind_param("i", $rid);
+            $del->execute();
+            $del->close();
+            $msg = "Resource deleted successfully.";
+        }
     }
 }
 
@@ -93,7 +106,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_study_resource']
         if ($err === '' && $resource_type !== 'video' && !empty($_FILES['resource_file']['name']) && $_FILES['resource_file']['error'] === UPLOAD_ERR_OK) {
             $ext = strtolower(pathinfo($_FILES['resource_file']['name'], PATHINFO_EXTENSION));
             $allowed = ($resource_type === 'pdf') ? ['pdf'] : ['pdf', 'zip', 'rar', 'doc', 'docx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png', 'webp'];
-            if (in_array($ext, $allowed, true) && $_FILES['resource_file']['size'] <= 25 * 1024 * 1024) {
+            $mime_ok = true;
+            if (function_exists('finfo_open')) {
+                $finfo = @finfo_open(FILEINFO_MIME_TYPE);
+                if ($finfo) {
+                    $mime = (string)@finfo_file($finfo, $_FILES['resource_file']['tmp_name']);
+                    finfo_close($finfo);
+                    if (preg_match('/^(text\/x-php|application\/x-php|application\/x-httpd-php|application\/x-executable|application\/x-sh)/i', $mime)) {
+                        $mime_ok = false;
+                    }
+                    if ($resource_type === 'pdf' && $mime !== '' && stripos($mime, 'pdf') === false && $mime !== 'application/octet-stream') {
+                        $mime_ok = false;
+                    }
+                }
+            }
+            if ($mime_ok && in_array($ext, $allowed, true) && $_FILES['resource_file']['size'] <= 25 * 1024 * 1024) {
                 $fname = $resource_type . '_' . time() . '_' . random_int(100, 999) . '.' . $ext;
                 if (move_uploaded_file($_FILES['resource_file']['tmp_name'], $upload_dir . $fname)) {
                     if ($old_file_path !== '') {
@@ -323,8 +350,8 @@ if ($iq) {
                             <div style="display:flex; gap:6px; flex-wrap:wrap;">
                                 <a href="?edit=<?php echo (int)$it['id']; ?>" class="sa-btn sa-btn-outline sa-btn-sm"><i class="fas fa-pen"></i> Edit</a>
                                 <a href="<?php echo htmlspecialchars($href); ?>" target="_blank" class="sa-btn sa-btn-outline sa-btn-sm">Open</a>
-                                <a href="?toggle=<?php echo (int)$it['id']; ?>" class="sa-btn sa-btn-outline sa-btn-sm"><?php echo !empty($it['is_active']) ? 'Hide' : 'Show'; ?></a>
-                                <a href="?delete=<?php echo (int)$it['id']; ?>" onclick="return confirm('Delete this shared resource?');" style="padding:5px 10px; border-radius:8px; background:#fee2e2; color:#dc2626; font-size:0.76rem; font-weight:800; text-decoration:none;">Delete</a>
+                                <a href="?toggle=<?php echo (int)$it['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="sa-btn sa-btn-outline sa-btn-sm"><?php echo !empty($it['is_active']) ? 'Hide' : 'Show'; ?></a>
+                                <a href="?delete=<?php echo (int)$it['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" onclick="return confirm('Delete this shared resource?');" style="padding:5px 10px; border-radius:8px; background:#fee2e2; color:#dc2626; font-size:0.76rem; font-weight:800; text-decoration:none;">Delete</a>
                             </div>
                         </div>
                     <?php endforeach; endif; ?>

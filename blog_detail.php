@@ -70,7 +70,8 @@ $mod_iso = date('c', strtotime($post['updated_at'] ?: $post['created_at']));
 $og_img = !empty($post['featured_image']) ? ($base_url . '/' . $post['featured_image']) : ($base_url . '/assets/logo.png');
 
 $seo_title = !empty($post['meta_title']) ? $post['meta_title'] : ($post['title'] . ' | ABSS Blog');
-$seo_desc = !empty($post['meta_description']) ? $post['meta_description'] : ($post['excerpt'] ?: mb_substr(strip_tags($post['content']), 0, 155));
+$seo_plain = strip_tags($post['content']);
+$seo_desc = !empty($post['meta_description']) ? $post['meta_description'] : ($post['excerpt'] ?: (function_exists('mb_substr') ? mb_substr($seo_plain, 0, 155, 'UTF-8') : substr($seo_plain, 0, 155)));
 $seo_keywords = !empty($post['meta_keywords']) ? $post['meta_keywords'] : ($post['category'] . ', ABSS Imamganj, residential coaching Bihar');
 
 $article_schema = [
@@ -136,7 +137,7 @@ $keyword_tags = array_filter(array_map('trim', explode(',', $post['meta_keywords
             <i class="fas fa-chevron-right sep"></i>
             <a href="blog?cat=<?= urlencode($post['category']) ?>"><?= htmlspecialchars($post['category']) ?></a>
             <i class="fas fa-chevron-right sep"></i>
-            <span class="current"><?= htmlspecialchars(mb_strimwidth($post['title'], 0, 55, '...')) ?></span>
+            <span class="current"><?= htmlspecialchars(function_exists('mb_strimwidth') ? mb_strimwidth($post['title'], 0, 55, '...') : (strlen($post['title']) > 55 ? substr($post['title'], 0, 52) . '...' : $post['title'])) ?></span>
         </nav>
 
         <!-- 2-COLUMN LAYOUT: LEFT = BLOG ARTICLE | RIGHT = RELEVANT LINKS & ADVERTISEMENT -->
@@ -297,7 +298,7 @@ $keyword_tags = array_filter(array_map('trim', explode(',', $post['meta_keywords
                                     <img src="<?= htmlspecialchars($sp_img) ?>" alt="<?= htmlspecialchars($sp['image_alt'] ?: $sp['title']) ?>" loading="lazy" decoding="async">
                                     <div>
                                         <span class="sp-cat"><?= htmlspecialchars($sp['category']) ?></span>
-                                        <h4><?= htmlspecialchars(mb_strimwidth($sp['title'], 0, 62, '...')) ?></h4>
+                                        <h4><?= htmlspecialchars(function_exists('mb_strimwidth') ? mb_strimwidth($sp['title'], 0, 62, '...') : (strlen($sp['title']) > 62 ? substr($sp['title'], 0, 59) . '...' : $sp['title'])) ?></h4>
                                     </div>
                                 </a>
                             <?php endforeach; ?>

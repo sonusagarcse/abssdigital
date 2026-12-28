@@ -9,7 +9,7 @@ if (!defined('IS_SUPERADMIN_VIEW') && empty($_SESSION['super_admin_id'])) {
 
 $tid_inq = function_exists('current_tenant_id') ? current_tenant_id() : 1;
 // Handle Delete
-if (isset($_GET['delete_id'])) {
+if (isset($_GET['delete_id']) && validate_csrf_token($_GET['token'] ?? '')) {
     $del_id = (int)$_GET['delete_id'];
     $conn->query("DELETE FROM inquiries WHERE id = $del_id AND COALESCE(tenant_id, 1) = $tid_inq");
     header("Location: inquiries.php?msg=deleted");
@@ -293,7 +293,7 @@ if ($count_res) {
                                     <?php elseif($row['status'] == 'contacted'): ?>
                                         <a href="?id=<?php echo $row['id']; ?>&status=admitted" class="btn-sm-action btn-mark" style="color:#16a34a;" title="Mark as Admitted">Admitted</a>
                                     <?php endif; ?>
-                                    <a href="?delete_id=<?php echo $row['id']; ?>" class="btn-sm-action btn-del" onclick="return confirm('Are you sure you want to delete this query?');" title="Delete">
+                                    <a href="?delete_id=<?php echo $row['id']; ?>&token=<?php echo urlencode(get_csrf_token()); ?>" class="btn-sm-action btn-del" onclick="return confirm('Are you sure you want to delete this query?');" title="Delete">
                                         <i class="fas fa-trash-alt"></i>
                                     </a>
                                 </div>
