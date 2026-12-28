@@ -9,3 +9,5 @@ uploads/*
 AGENTS.md
 /mobile_app
 api/v1
+admin/error_log
+error_log
